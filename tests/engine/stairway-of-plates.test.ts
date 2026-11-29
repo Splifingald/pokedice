@@ -32,6 +32,8 @@ import {
   progressRaidOf,
   progressRaidState,
   raidRules,
+  raidSpecialFor,
+  raidSpecialOf,
   raidTeamCap,
   startPortalRun,
   type Area,
@@ -204,10 +206,18 @@ describe('the Hall of Origin’s run', () => {
     expect(progressRaidState(r.save, data, arceus)).toBe('open')
   })
 
-  it('opens its raid at Lv.90, foes’ dice 10, 4 HP bars, teams up to Lv.90', () => {
-    expect(raidRules(data, 493, 'progress', HALL.id)).toMatchObject({ level: 90, upgradeLevel: 10, bars: 4 })
+  it('opens its raid at Lv.90, foes’ dice 10, teams up to Lv.90, by the daily Arceus raid’s rules and bars', () => {
+    // The user's call of 2026-11-29: the same rules as the main game's Arceus raids.
+    const daily = raidSpecialOf(493, 'daily')!
+    expect(raidRules(data, 493, 'progress', HALL.id)).toEqual({
+      level: 90,
+      upgradeLevel: 10,
+      bars: daily.bars,
+      barHp: daily.barHp,
+    })
     expect(raidTeamCap(data, 493, 'progress', HALL.id)).toBe(90)
-    expect(HALL_OF_ORIGIN_RUN.raid.barTypes).toEqual([...PLATE_BARS])
+    expect(raidSpecialFor(data, 493, 'progress', HALL.id)).toEqual({ ...daily, level: 90, upgradeLevel: 10 })
+    expect(HALL_OF_ORIGIN_RUN.raid).not.toHaveProperty('barTypes')
     expect(PLATE_BARS).toEqual(['normal', 'ice', 'steel', 'dragon'])
   })
 
@@ -225,11 +235,12 @@ describe('the Hall of Origin’s run', () => {
   })
 })
 
-describe('Arceus’s Plates in its raid', () => {
-  // The Hall's raid made easy enough to reach its last bar (the admin's numbers, the same Plates).
+describe('a portal raid’s Plates bar by bar (the Hall’s until 2026-11-29, still the admin’s to set)', () => {
+  // The Hall's raid made easy enough to reach its last bar (the admin's numbers), set to the Plates, not the daily rules.
+  const { dailyRules: _daily, ...hallRaid } = HALL_OF_ORIGIN_RUN.raid
   const easyHall: Area = {
     ...HALL,
-    mode: { ...HALL_OF_ORIGIN_RUN, raid: { ...HALL_OF_ORIGIN_RUN.raid, level: 20, upgradeLevel: 1 } },
+    mode: { ...HALL_OF_ORIGIN_RUN, raid: { ...hallRaid, bars: 4, level: 20, upgradeLevel: 1, barTypes: [...PLATE_BARS] } },
   }
   const easy = dataWith(sg.areas.map((a) => (a.id === HALL.id ? easyHall : a)))
   const strong = (k: number): RaidSideSeed => ({
@@ -274,7 +285,7 @@ describe('Arceus’s Plates in its raid', () => {
   it('announces a first bar’s Plate when it isn’t Normal', () => {
     const fireHall: Area = {
       ...easyHall,
-      mode: { ...HALL_OF_ORIGIN_RUN, raid: { ...HALL_OF_ORIGIN_RUN.raid, level: 20, barTypes: ['fire'] } },
+      mode: { ...HALL_OF_ORIGIN_RUN, raid: { ...hallRaid, level: 20, barTypes: ['fire'] } },
     }
     const d = dataWith(sg.areas.map((a) => (a.id === HALL.id ? fireHall : a)))
     const { state, log } = raid(d, HALL.id)
@@ -282,6 +293,12 @@ describe('Arceus’s Plates in its raid', () => {
     // No Plate for the later bars: it stays Fire.
     expect(plates(log)).toHaveLength(1)
     expect(state.boss.dex).toBe(formOf(d, 'fire'))
+  })
+
+  it('leaves the Hall’s own raid to the daily Arceus raid’s type changes: no Plates bar by bar', () => {
+    const { state } = raid(data, HALL.id)
+    expect(state.plates).toBeUndefined()
+    expect(state.special).toBeDefined()
   })
 
   it('is the Hall’s raid only: Giratina’s, the day’s Arceus and a Pokémon with no type forms take none', () => {

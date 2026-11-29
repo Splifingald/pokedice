@@ -19,7 +19,7 @@
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { DEFAULT_PORTAL_RUN, PLATE_BARS } from '../src/engine/portalMode'
+import { DEFAULT_PORTAL_RUN } from '../src/engine/portalMode'
 import { DEFAULT_TRACKS } from '../src/engine/tracksMode'
 import type { BundleRaw, PortalRunMode, Region, SmallWorld, Trainer } from '../src/engine/types'
 import { DEFAULT_WHITEOUT } from '../src/engine/whiteoutMode'
@@ -30,7 +30,9 @@ import { DEFAULT_TIME_RACE } from '../src/engine/timeRaceMode'
 /**
  * The Hall of Origin's mode (docs/64 §4.5, the user's review: "keep it like the Giratina event"): Distortion World's
  * portal run with its numbers, dressed as the Stairway of Plates, and its raid: shiny Arceus Lv.90, foes' dice 10,
- * 4 HP bars, teams up to Lv.90, its Plate changing on each bar (Normal → Ice → Steel → Dragon).
+ * teams up to Lv.90, playing by the daily Arceus raid's rules (the user's call of 2026-11-29, `dailyRules`): the type
+ * that hits you hardest at each new bar, its telegraphed spread attack, a new type before every strike on its last
+ * bar, its 5 bars and their HP. Before, its Plate changed on each of 4 bars (Normal → Ice → Steel → Dragon).
  */
 export const HALL_OF_ORIGIN_RUN: PortalRunMode = {
   ...DEFAULT_PORTAL_RUN,
@@ -39,7 +41,7 @@ export const HALL_OF_ORIGIN_RUN: PortalRunMode = {
   // time each landing is climbed, never again after a wipe.
   wild: 3,
   landingGold: 100,
-  raid: { level: 90, upgradeLevel: 10, bars: 4, teamCap: 90, barTypes: [...PLATE_BARS] },
+  raid: { level: 90, upgradeLevel: 10, bars: 5, teamCap: 90, dailyRules: true },
 }
 
 export const REGION_ID = 'world-snowglobe-valley'
@@ -1034,7 +1036,9 @@ export const AREAS: AreaSpec[] = [
     // Lv.90 (the user's review); its portal run (docs/64 §4.5) holds the raid's own numbers.
     boss: [{ dex: 493, level: 90, shiny: true, raid: true }],
     mode: HALL_OF_ORIGIN_RUN,
-    // Only Pokémon met elsewhere too: everything must be catchable before it opens.
+    // Every Pokémon of the world that reaches 4 dice, fully evolved and not legendary (the user's call of 2026-11-29:
+    // the Stairway's Pokémon weren't diverse enough). All are met elsewhere too, or evolved from one met there, so
+    // everything can be caught before it opens. Delibird and Eiscue a little lower, Baxcalibur rare and higher.
     wild: [
       [461, 15, 60, 64],
       [473, 15, 60, 64],
@@ -1048,17 +1052,52 @@ export const AREAS: AreaSpec[] = [
       [10104, 15, 60, 64],
       [10102, 15, 60, 64],
       [131, 15, 60, 64],
+      [87, 15, 60, 64],
+      [91, 15, 60, 64],
+      [124, 15, 60, 64],
+      [130, 15, 60, 64],
+      [143, 15, 60, 64],
+      [162, 15, 60, 64],
+      [164, 15, 60, 64],
+      [169, 15, 60, 64],
+      [171, 15, 60, 64],
+      [181, 15, 60, 64],
+      [185, 15, 60, 64],
+      [195, 15, 60, 64],
+      [205, 15, 60, 64],
+      [219, 15, 60, 64],
+      [227, 15, 60, 64],
+      [323, 15, 60, 64],
+      [324, 15, 60, 64],
+      [334, 15, 60, 64],
+      [350, 15, 60, 64],
+      [358, 15, 60, 64],
+      [359, 15, 60, 64],
+      [398, 15, 60, 64],
+      [428, 15, 60, 64],
+      [437, 15, 60, 64],
+      [460, 15, 60, 64],
+      [508, 15, 60, 64],
+      [586, 15, 60, 64],
+      [601, 15, 60, 64],
+      [615, 15, 60, 64],
+      [663, 15, 60, 64],
+      [733, 15, 60, 64],
+      [740, 15, 60, 64],
+      [745, 15, 60, 64],
+      [764, 15, 60, 64],
+      [823, 15, 60, 64],
+      [828, 15, 60, 64],
+      [832, 15, 60, 64],
+      [869, 15, 60, 64],
+      [899, 15, 60, 64],
+      [901, 15, 60, 64],
+      [959, 15, 60, 64],
+      [975, 15, 60, 64],
+      [983, 15, 60, 64],
+      [10177, 15, 60, 64],
       [225, 15, 52, 55],
       [875, 15, 52, 55],
-      // Every type among its Pokémon (the user's review): Normal, Fire and Rock, Grass, Electric, Fighting, Poison and
-      // Psychic join the Ice-led pool.
-      [143, 15, 60, 64],
-      [219, 15, 60, 64],
-      [460, 15, 60, 64],
-      [181, 15, 60, 64],
-      [740, 15, 60, 64],
-      [169, 15, 60, 64],
-      [124, 15, 60, 64],
       [998, 2, 68, 70],
     ],
     trainers: [
