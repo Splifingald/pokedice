@@ -3,7 +3,7 @@
 import { expect, test } from '@playwright/test'
 import { FAST, fakeSession, makeSave, mockSupabase, STORAGE_KEY } from './helpers'
 
-test('hiding the page sends what was played since the last upload, over the copy last matched', async ({ page }) => {
+test('hiding the page sends what was played since the last upload, once a day, over the copy last matched', async ({ page }) => {
   await page.clock.install()
   await mockSupabase(page)
   const writes: string[] = []
@@ -26,13 +26,22 @@ test('hiding the page sends what was played since the last upload, over the copy
   // The sign-in sync: no copy in the cloud yet, so this device's goes up.
   await expect.poll(() => writes.filter((w) => w.startsWith('POST')).length).toBe(1)
 
-  // Played on (a setting is enough), past the gap between two uploads, then the page is hidden.
+  // Played on (a setting is enough), then the page is hidden: within the day of the last upload, nothing goes up
+  // (automatic uploads, page closes included, are once a day: docs/66 §6).
+  const hide = () =>
+    page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
   await page.clock.fastForward('03:00')
   await page.getByRole('switch', { name: /^Sound/ }).click()
-  await page.evaluate(() => {
-    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
-    document.dispatchEvent(new Event('visibilitychange'))
-  })
+  await hide()
+  await page.waitForTimeout(500)
+  expect(writes.filter((w) => w.startsWith('PATCH'))).toHaveLength(0)
+
+  // A day after the last upload, what was played goes up once, over the copy last matched.
+  await page.clock.fastForward(24 * 3_600_000)
+  await hide()
   await expect.poll(() => writes.filter((w) => w.startsWith('PATCH'))).toHaveLength(1)
   expect(writes.find((w) => w.startsWith('PATCH'))).toMatch(/user_id=eq\.[^&]+&realm=eq\.main&updated_at=gte\..+&updated_at=lt\./)
 })
