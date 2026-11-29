@@ -398,6 +398,18 @@ export function pushGapLeft(mark: CloudMark | null, user: string, now = Date.now
 }
 
 /**
+ * How long before this device uploads `user`'s save on its own again: `everyMs` (cloudSyncMinutes) after its last upload,
+ * reloads and closed pages included, and never within PUSH_GAP_MS. Once a day since 2026-11-29: each upload rewrites the
+ * whole save on the database, and those writes spent the free plan's Disk IO budget (docs/66 §6). What needs the cloud
+ * copy at once (raids, trades, Versus, friends, gifts) pushes it itself (pushSaveNow), as does SYNC ONLINE.
+ */
+export function autoPushLeft(mark: CloudMark | null, user: string, everyMs: number, now = Date.now()): number {
+  if (!mark || mark.user !== user) return 0
+  // A stamp ahead of the clock (another clock, a clock put back) waits one interval at most.
+  return Math.max(pushGapLeft(mark, user, now), Math.min(everyMs, mark.pushedAt + everyMs - now))
+}
+
+/**
  * The cloud copy is still the one this device last matched: same player, same row stamp. Every write to a save sets its
  * stamp (the game's and the admin's alike), so the copy holds what `mark.key` says and needn't be downloaded again.
  */

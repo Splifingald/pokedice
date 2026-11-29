@@ -1515,9 +1515,9 @@ function GameSettings() {
       <Box title="Cloud save" icon="cloud" hint="How often signed-in players' saves go to Supabase. Fewer pushes = less database load.">
         <Field
           label="cloudSyncMinutes"
-          hint="a signed-in player's save is pushed at most once every this many minutes while they play (and when the page closes) · players can still press SYNC ONLINE, once per 5 min"
+          hint="a signed-in player's save is pushed on its own at most once every this many minutes, page closes and reloads included (1440 = once a day, the default since 2026-11-29: uploads spent the Disk IO budget) · raids, trades, Versus, friends and gifts still push at once · players can press SYNC ONLINE once per 15 min"
         >
-          <NumInput value={cloudSync} min={1} max={240} onChange={(v) => setCloudSync(Math.max(1, Math.min(240, v ?? 15)))} />
+          <NumInput value={cloudSync} min={1} max={1440} onChange={(v) => setCloudSync(Math.max(1, Math.min(1440, v ?? 1440)))} />
         </Field>
       </Box>
 

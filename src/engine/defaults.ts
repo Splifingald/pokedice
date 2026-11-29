@@ -46,7 +46,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   shinyChance: 0.01,
   // A fossil revives shiny 1 in 10 (the user's call, 2026-10-30), whatever the Shiny Charm does to the wild odds.
   fossilShinyChance: 0.1,
-  cloudSyncMinutes: 15,
+  // Automatic save uploads once a day (the user's call, 2026-11-29): they spent the database's Disk IO budget.
+  cloudSyncMinutes: 1440,
   maxFriends: 100,
   status: {
     burn: { threshold: 1, percentPerStack: 4, duration: 3 },
