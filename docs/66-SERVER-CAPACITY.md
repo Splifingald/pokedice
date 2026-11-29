@@ -202,6 +202,6 @@ those tables are small or rarely joined: on a write budget they would cost more 
 7. **The load test**, when you want a number: `.env.local` gets `LOAD_TEST_SERVICE_KEY` (a secret key), then §3's
    three commands at a quiet hour.
 8. **The Disk IO fixes (§6)**: run
-   [`0162_disk_io_board.sql`](https://github.com/Splifingald/pokedice/blob/ccr-0121384f-6a8g2e/supabase/migrations/0162_disk_io_board.sql)
+   [`0162_disk_io_board.sql`](https://github.com/Splifingald/pokedice/blob/main/supabase/migrations/0162_disk_io_board.sql)
    in Supabase → SQL Editor (seed.sql doesn't carry it). The once-a-day uploads come with the build; nothing to set in
    admin unless a `cloudSyncMinutes` row was saved there (then set it to 1440).
