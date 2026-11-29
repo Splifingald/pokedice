@@ -1,6 +1,7 @@
 // 8-bit SFX synthesised at runtime with WebAudio — zero bytes of samples, original by construction.
 // Off until App applies the player's sound setting (settings.sound, on by default); browsers block audio until a user
 // gesture anyway.
+import { tapSound } from './tap'
 
 export type SfxName =
   | 'rattle'
@@ -166,6 +167,7 @@ const SOUNDS: Record<SfxName, () => void> = {
 }
 
 export function sfx(name: SfxName) {
+  tapSound('sfx', name)
   if (!enabled) return
   try {
     SOUNDS[name]()
@@ -635,6 +637,7 @@ const FX_SOUNDS = {
 export type FxSound = keyof typeof FX_SOUNDS
 
 export function fxSound(name: FxSound, n?: number) {
+  tapSound('fx', name, n)
   if (!enabled) return
   try {
     FX_SOUNDS[name](n)

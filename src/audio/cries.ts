@@ -5,6 +5,7 @@
 import showdownSprites from '@/data/showdown-sprites.json'
 import { cryId, type ShowdownEntry } from '@/lib/showdown'
 import { crySource } from '@/lib/showdownReach'
+import { tapSound } from './tap'
 
 const ENTRIES = showdownSprites as unknown as Record<string, ShowdownEntry | undefined>
 
@@ -98,6 +99,7 @@ function start(a: HTMLAudioElement, url: string, rate = 1) {
  * F4a).
  */
 export function playCry(dex: number, { wait = false, rate = 1 }: { wait?: boolean; rate?: number } = {}) {
+  tapSound('cry', dex, rate)
   if (!enabled || hushed) return
   const url = cryUrl(dex)
   const a = url && element()
