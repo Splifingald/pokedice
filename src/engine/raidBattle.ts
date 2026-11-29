@@ -365,7 +365,9 @@ export function createRaid(
   // Giratina's Origin Forme (any below-half-HP form) is its last bar's, not its HP's.
   boss.formHeld = true
   // A portal area's raid may set its type bar by bar (the Hall of Origin's Arceus and its Plates).
-  const plates = opts.kind === 'progress' ? portalRaidRules(data, opts.areaId)?.barTypes : undefined
+  // Not while it plays its daily raid's rules: its type changes are that raid's own then.
+  const portalRaid = opts.kind === 'progress' ? portalRaidRules(data, opts.areaId) : null
+  const plates = portalRaid?.dailyRules ? undefined : portalRaid?.barTypes
   const sides: RaidSide[] = opts.sides.map((seed) => {
     const { team, ...who } = seed
     const mons = team.map((t) => makeBattler(t, data))

@@ -41,10 +41,17 @@ const specialRaidRules = (data: GameData, areaId: string | undefined) =>
 
 /**
  * A raid's own rules with the raid overhaul on (docs/40): a progression raid of the main game (or a Mega raid), or
- * Arceus's daily raid. Never a small world's, a portal's or a nightmare's raid: those keep their own (docs/26, 28, 30).
+ * Arceus's daily raid. Never a small world's, a portal's or a nightmare's raid: those keep their own (docs/26, 28, 30),
+ * but a portal raid set to play its Pokémon's daily-raid rules (the Hall of Origin's Arceus, docs/64 §4.5).
  */
 export function raidSpecialFor(data: GameData, dex: number, kind: RaidKindOf = 'daily', areaId?: string): RaidSpecial | null {
   if (kind === 'progress') {
+    // The Hall of Origin's Arceus plays as the daily Arceus raid does, at the Hall's level and dice level.
+    const portal = portalRaidRules(data, areaId)
+    if (portal?.dailyRules) {
+      const own = raidSpecialOf(dex, 'daily')
+      return own ? { ...own, level: portal.level, upgradeLevel: portal.upgradeLevel } : null
+    }
     // Snowglobe Valley's Spear Pillar: its two raids' own effects on the race's numbers (the event only).
     const race = timeRaceRaidRules(data, areaId)
     if (race) return timeRaceRaidSpecial(dex, race, data.config.events.raid.barHp)
@@ -72,7 +79,13 @@ export function raidRules(data: GameData, dex: number, kind: RaidKindOf = 'daily
   // And a race area's two (docs/64 §4.4: Spear Pillar's Dialga and Palkia).
   const portal = kind === 'progress' ? specialRaidRules(data, areaId) : null
   if (portal)
-    return { bars: portal.bars, barHp: Math.max(0.1, pick('barHp') ?? 1), level: portal.level, upgradeLevel: portal.upgradeLevel }
+    return {
+      // Playing its daily raid's rules, its bars are that raid's too (their HP comes through `pick`).
+      bars: 'dailyRules' in portal && portal.dailyRules && special ? special.bars : portal.bars,
+      barHp: Math.max(0.1, pick('barHp') ?? 1),
+      level: portal.level,
+      upgradeLevel: portal.upgradeLevel,
+    }
   const level = (kind === 'progress' && worldRaidLevel(data, dex, areaId)) || pick('level')
   return {
     bars: Math.max(1, Math.round(pick('bars'))),

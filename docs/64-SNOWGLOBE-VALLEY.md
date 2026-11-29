@@ -94,7 +94,8 @@ The script holds every pool and trainer; the artifact shows them with their spri
 | S4 | Spear Pillar | lair-summit | 56–64 | Frost League cleared, 25 Dec 12:00 UTC | shiny Dialga and shiny Palkia Lv.70 (raids) |
 | S5 | Hall of Origin | a130 | 52–70 | 90 caught, 1 Jan 12:00 UTC | shiny Arceus Lv.90 (raid) |
 
-Spear Pillar's pool holds the race's types by fork (§4.4), all met elsewhere. The Hall of Origin's pool too.
+Spear Pillar's pool holds the race's types by fork (§4.4), all met elsewhere. The Hall of Origin's holds every Pokémon of
+the world that reaches 4 dice, fully evolved and not legendary (§4.5).
 
 Whether each prize carries its hidden talent is the admin's call, boss by boss (Admin → Areas → the boss → Hidden
 talent: the game's rule, always, never; docs/51 §1b), while Hidden talents are on.
@@ -366,9 +367,17 @@ and space). The screens' rules: docs/15 §48.
 - The user's review: **keep it like the Giratina event.** Distortion World's portal run as it is (docs/28: the way in,
   cycles of 5 wild Pokémon and a find, then a boon pick of 3, no Center, no way out but a full K.O.), dressed for Arceus:
   10 landings of a stairway of light, each ended by an altar; the type-damage boon is a Plate.
-- **Every type is among its Pokémon**: 22 species, all met on the road, not catchable here (a test checks the 18 types).
-- The 10th altar: shiny Arceus. The raid: **Lv.90**, foes' dice 10, 4 HP bars, teams up to Lv.90, its Plate changing on
-  each bar: Normal → Ice → Steel → Dragon (agreed).
+- **Its Pokémon** (the user's call of 2026-11-29: 22 weren't diverse enough): **every Pokémon of the world that
+  reaches 4 dice, fully evolved and not legendary**, 59 species, all met on the road or evolved from one met there, not
+  catchable here; Lv.60–64, Delibird and Eiscue Lv.52–55, Baxcalibur rare at Lv.68–70. Every type is among them (a test
+  checks the 18 types, another the 4-dice rule). Migration 0161 (§5 step 12).
+- The 10th altar: shiny Arceus. The raid: **Lv.90**, foes' dice 10, teams up to Lv.90, **by the daily Arceus raid's
+  rules** (the user's call of 2026-11-29: "the same rules as normal Arceus raids"; docs/40): at each new bar it takes
+  the type that hits the side it faces hardest, it telegraphs a spread attack every 3 rounds, on its last bar it
+  changes type before every strike, and it has that raid's 5 bars at 0.65× its HP each (`raid.dailyRules`,
+  `raidSpecialFor`). Until then its Plate changed on each of 4 bars (Normal → Ice → Steel → Dragon): the bar types stay
+  the admin's to set on a portal raid, ignored while `dailyRules` is on (Admin → Areas → portal run → "Plays its
+  Pokémon's daily-raid rules").
 
 **Built** (2026-11-01): the portal run as it is, with a look on its mode. Its screens: docs/15 §49.
 
@@ -546,6 +555,14 @@ its switch comes with 0127 (step 7).
    admin's own kept), `world_rebattle_open()`, and bumps `configVersion`. `supabase/seed.sql` carries it too (inlined).
    Then Admin → Config → **Elite Rebattle (small worlds)**: **On for admin** to try it (the Frost League won in the
    world), **On for everyone** to open it.
+
+12. **The Hall of Origin's Pokémon and its Arceus raid** (§4.5), once the client is deployed: run in the Supabase SQL
+   editor
+   [`supabase/migrations/0161_hall_of_origin.sql`](https://github.com/Splifingald/pokedice/blob/ccr-d59aa1f8-parir4/supabase/migrations/0161_hall_of_origin.sql)
+   (after 0122 and 0159; safe to run again). Its wild rows become the 59 Pokémon of the world that reach 4 dice, and its
+   raid plays the daily Arceus raid's rules (5 bars, no fixed Plates); it bumps `configVersion`. Content only:
+   `supabase/seed.sql` does not carry it. Run before the client is deployed, an older build plays the raid with 5 bars
+   and no Plates (no daily rules), so deploy first.
 
 Later changes, once 0122 has run on live, come as patches of their own (as Haunted Hollow's 0055 onwards), never by
 regenerating 0122 (`tests/snowglobe-valley-sql.test.ts` checks that 0122 and its patches land what the script writes).

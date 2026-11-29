@@ -660,8 +660,18 @@ export interface PortalRunMode {
    * The area's raid once the run is won: its level, the foe's dice level, its HP bars and the teams' level cap.
    * `barTypes`: the type the raid Pokémon takes at the start of each bar (the Hall of Origin's Arceus changing its Plate:
    * Normal → Ice → Steel → Dragon), through its type forms; absent or short, it keeps the type it has.
+   * `dailyRules`: it plays by its Pokémon's daily raid's own rules (docs/40: Arceus's type changes, its telegraphed
+   * spread attack, its last bar, its bars and their HP) at this level, dice level and team cap; `barTypes` is ignored
+   * then. The Hall of Origin's Arceus, the user's call of 2026-11-29.
    */
-  raid: { level: number; upgradeLevel: number; bars: number; teamCap: number; barTypes?: PokeType[] }
+  raid: {
+    level: number
+    upgradeLevel: number
+    bars: number
+    teamCap: number
+    barTypes?: PokeType[]
+    dailyRules?: boolean
+  }
 }
 
 /** One boon a distortion offers (docs/28), as drawn: who and what it names is fixed when it's offered. */

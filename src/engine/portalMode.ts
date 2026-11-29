@@ -98,6 +98,7 @@ export function normalisePortal(raw: unknown): PortalRunMode | null {
       bars: int(raid.bars, d.raid.bars, 1, 10),
       teamCap: int(raid.teamCap, d.raid.teamCap, 1, 100),
       ...(barTypes.length > 0 && { barTypes }),
+      ...(raid.dailyRules === true && { dailyRules: true }),
     },
   }
 }

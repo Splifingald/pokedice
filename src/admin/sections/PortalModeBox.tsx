@@ -340,6 +340,18 @@ export function PortalModeBox({ area }: { area: Row }) {
               { min: 1, max: 100, hint: 'teams from the world’s Box' },
             )}
           </div>
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={!!mode.raid.dailyRules}
+              onChange={(e) => {
+                const { dailyRules: _off, ...rest } = mode.raid
+                patch({ raid: e.target.checked ? { ...rest, dailyRules: true } : rest })
+              }}
+            />
+            Plays its Pokémon’s daily-raid rules (Arceus’s: the type that hits hardest each bar, its spread attack, its last
+            bar, its bars and their HP) at the level and dice level above; the bar types below are ignored then.
+          </label>
           <BarTypes mode={mode} onChange={(barTypes) => patch({ raid: { ...mode.raid, barTypes } })} />
         </>
       )}
