@@ -142,6 +142,10 @@ Guests: no row; their state lives in `SaveData.events`, and they only need `even
   - Trainer `upgradeLevel` = league level + `upgradeDelta` (max = 10); potions like League II (`gymPotions` rule).
   - Stable ids (`stableUuid`), so re-running the script updates the same rows. Teams are then tuned in the admin.
 
+- **Small worlds** (2026-11-29): a world with a lineup has its own rebattle, the one event inside it, behind its own
+  switch (`worldRebattle`): Snowglobe Valley's Frost League, docs/64 §4.8. A trainer's Pokémon may carry its own power
+  there (`TrainerMon.power`).
+
 ### 5.2 Engine `rebattle.ts`
 - `rebattleState(save, regionId)`, `rebattleOpen(save, data, regionId)` (league I cleared), `currentFoe`, `nextTier`.
 - `rebattleGold(trainer, tier, data)` = `trainerGoldFor(level, leagueArea, false, data, true) × tier.gold`, **0 if `paid` already has `tier:trainerId`**.

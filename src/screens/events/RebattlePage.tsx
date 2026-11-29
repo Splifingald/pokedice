@@ -6,6 +6,7 @@ import { useEffect, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   currentTier,
+  isWorldRegion,
   leagueArea,
   paidKey,
   rebattleComplete,
@@ -29,7 +30,7 @@ import { money } from '@/lib/format'
 import { useGame } from '@/store/game'
 import { useDetails } from '@/store/hooks'
 import { useMediaQuery } from '@/lib/useMediaQuery'
-import { clearRebattleRun, startRebattle, useRebattleMedal } from '@/store/rebattle'
+import { clearRebattleRun, startRebattleChecked, useRebattleMedal } from '@/store/rebattle'
 import { cx } from '@/theme/util'
 import { StagePanel } from './layout'
 import { bannerUrl, EventInfo, EventPicture } from './shared'
@@ -89,8 +90,8 @@ export function RebattlePage({ head }: { head?: ReactNode }) {
         n + (prog.paid.includes(paidKey(tier, m.id, k)) ? 0 : rebattleGold(data, live, tier, x.level)),
       0,
     )
-  const go = () => {
-    if (startRebattle()) navigate('/area')
+  const go = async () => {
+    if (await startRebattleChecked()) navigate('/area')
   }
   const info = <EventInfo id="rebattle" compact={!!(here && !complete)} />
   return (
@@ -104,7 +105,10 @@ export function RebattlePage({ head }: { head?: ReactNode }) {
             </p>
           ) : complete ? (
             <p className="copy m-0 bg-good-pale p-3 text-[18px] shadow-[inset_0_0_0_2px_#34c97a]">
-              {t('ui.events.rebattle.allCleared', { league: league?.name ?? regionName(live) })}
+              {/* A small world has no next region to send the player on to (docs/64 §4.8). */}
+              {t(isWorldRegion(data, live) ? 'ui.events.rebattle.allClearedWorld' : 'ui.events.rebattle.allCleared', {
+                league: league?.name ?? regionName(live),
+              })}
             </p>
           ) : (
             // The gauntlet as a hall: the five trainers in a row on the carpet, who's next standing forward.

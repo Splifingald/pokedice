@@ -44,17 +44,30 @@ export const championCinemaOn = (data: GameData): boolean => eventOpenTo(data.co
  */
 export const gymCinemaOn = (data: GameData): boolean => eventOpenTo(data.config.gymCinema?.access, data)
 
+/** The Elite Rebattle reaches inside a small world (docs/64 §4.8): its switch, for whoever is playing. */
+export const worldRebattleOn = (data: GameData): boolean => eventOpenTo(data.config.worldRebattle?.access, data)
+
 /** This event is switched on for whoever is playing. */
 export const eventOn = (data: GameData, id: EventId): boolean => eventOpenTo(eventDef(data, id)?.access, data)
 
 /**
  * An event is open once it's switched on and its moment has come: the wheel and the raids when their area is cleared
  * (in whichever region holds it), the rebattle once any region's league is beaten. No event reaches inside a small
- * world (docs/21): while one is played, none is open.
+ * world (docs/21): while one is played, none is open — but the world's own Elite Rebattle, while its switch is on, once
+ * its League is won (docs/64 §4.8).
  */
 export function eventUnlocked(id: EventId, save: SaveData, data: GameData): boolean {
   const def = eventDef(data, id)
-  if (!def || !eventOn(data, id) || inWorldRegion(save, data)) return false
+  if (!def || !eventOn(data, id)) return false
+  if (inWorldRegion(save, data)) {
+    const world = regionOf(save)
+    return (
+      id === 'rebattle' &&
+      worldRebattleOn(data) &&
+      Object.keys(data.config.rebattleLineups[world] ?? {}).length > 0 &&
+      leagueDone(save, data, world)
+    )
+  }
   // The rebattle: a League won in a region that has a rebattle lineup.
   if (id === 'rebattle')
     return enabledRegions(data).some((r) => Object.keys(data.config.rebattleLineups[r.id] ?? {}).length > 0 && leagueDone(save, data, r.id))
