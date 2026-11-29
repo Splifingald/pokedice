@@ -1249,6 +1249,8 @@ function startBattle(kind: BattleKind, enemy: FoeSeed, leadUid?: string, double?
             ace: index === levels.lastIndexOf(Math.max(...levels)),
             // A gem among its items makes its ace Mega Evolve (enemyPlanFor).
             items: data.trainers[enc.trainerId]?.items ?? null,
+            // …and a power the content gives this Pokémon, it uses (Snowglobe Valley's rebattle, docs/64 §4.8).
+            power: enc.team[index]?.power ?? null,
           }
         })()
       : null

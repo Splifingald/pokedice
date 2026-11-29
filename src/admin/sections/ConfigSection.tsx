@@ -1679,6 +1679,8 @@ const FEATURES: Feature[] = [
   bare('Pokémon posing as items', 'disguises'),
   // A small world's starting gift (docs/64 §4.7): its contents are each world's (Events → Small worlds).
   bare('Starting gift (small worlds)', 'welcomeGift'),
+  // A small world's own Elite Rebattle once its League is won (docs/64 §4.8): its lineup comes with its content.
+  bare('Elite Rebattle (small worlds)', 'worldRebattle'),
   own('Safari Zones', 'safari'),
   bare('Rivals on the road', 'rivals'),
   bare('Rival lost: healed, area goes on', 'rivalLossHeal'),

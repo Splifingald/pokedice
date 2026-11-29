@@ -9,7 +9,8 @@ On `version/2_9` (built on `claude/eloquent-galileo-b5uahz`).
 **Status:** the content is built (§2–§3, migration 0122). Built, each behind its
 own switch (Off): the Gift card and Evergreen Hill's present (§4.0, §4.2, migration 0123), Moonlit Glade's Tracks in
 the Snow (§4.1, migration 0124), Crown Shrine's whiteout (§4.3, migration 0125), Spear Pillar's race of time and space
-(§4.4, migration 0126) and the Hall of Origin's Stairway of Plates (§4.5, no migration of its own). The user's reviews
+(§4.4, migration 0126), the Hall of Origin's Stairway of Plates (§4.5, no migration of its own) and the Frost
+League's Elite Rebattle (§4.8, migration 0160). The user's reviews
 (2026-11-01, notes left on the artifact's feedback boxes) are folded in (§6). Until each gameplay is switched on, its
 area plays as a plain secret area (a short deck, then its boss or raid).
 
@@ -434,6 +435,45 @@ stairway of light, then the Judgment (Hall of Origin). Once its boss is caught a
   `src/components/WelcomeGift.tsx`, the blue look in `src/fx/timelines/present.ts`, `ui.welcomeGift.*` in the ten
   languages, `tests/engine/welcome-gift.test.ts`, `tests/welcome-gift-sql.test.ts`, `/kitchen-sink` (WelcomeGiftBits).
 
+### 4.8 The Frost League's Elite Rebattle (the user's brief, 2026-11-29) — built
+
+> **Your part:** run `0160_snowglobe_rebattle.sql` (§5 step 11), then Admin → Config → **Elite Rebattle (small
+> worlds)**: On for admin to try it, On for everyone to open it.
+
+- **What:** the game's Elite Rebattle (docs/19 §5), inside the world: once the Frost League is won, its Elite Four and
+  Champion Nicholas again in the four tiers, a gauntlet each (no Center, items allowed, a loss starts the tier over
+  healed, each Pokémon pays once a tier at the tier's ₽ multiplier). Its square on the world's Home (under the way to
+  finish the world) and its page (`/events/rebattle`) as everywhere else; the rules behind its INFO are the rebattle's.
+  It is the one event that reaches inside a small world.
+- **Levels:** around **+5 (Bronze), +10 (Silver), +15 (Gold), +20 (Diamond)** over each member's League team (Lv.58–65
+  up to 73–80). The tiers' foes' upgrades as everywhere: the League's 7, + 1, + 2, + 3, then 10 in Diamond.
+- **Teams** (`REBATTLE` in `scripts/content-snowglobe-valley.ts`), three Pokémon each, mostly the League's, one changed
+  here and there; no Ghost type (§2.1):
+
+| | Bronze (+5) | Silver (+10) | Gold (+15) | Diamond (+20) |
+|---|---|---|---|---|
+| Fjord | Dewgong, Lapras, Cloyster | **Lanturn**, Lapras, Cloyster | Dewgong, **Milotic**, Cloyster | Dewgong, Cloyster, **Gyarados (Mega)** |
+| Gunnar | A-Sandslash, Corviknight, Klinklang | A-Sandslash, **Bronzong**, Klinklang | **Tinkaton**, Corviknight, Klinklang | A-Sandslash, Corviknight, **Skarmory (Mega)** |
+| Drasna | Altaria, Dragonite, Baxcalibur | the same | the same | Altaria, Dragonite, **Baxcalibur (Mega)** |
+| Holly | Glalie, Walrein, A-Ninetales | **Vanilluxe**, Walrein, A-Ninetales | Glalie, **Avalugg**, A-Ninetales | Walrein, A-Ninetales, **Glalie (Mega)** |
+| Nicholas | Mamoswine, Weavile, Abomasnow (Mega) | Mamoswine, **Frosmoth**, Abomasnow (Mega) | Mamoswine, **Lapras (Gigantamax)**, Abomasnow (Mega) | **Weavile (Z-Move)**, Lapras (Gigantamax), Abomasnow (Mega) |
+
+- **The powers:** a trainer's Pokémon can carry its own (`TrainerMon.power`: `mega`, `gmax` or `z`; Admin → Trainers →
+  the trainer → its Pokémon's power). It Mega Evolves or Gigantamaxes on its first turn, or opens with its Z-Move,
+  whatever its place in the team, the region, a small world or the player's own unlocks (`enemyPlanFor`), as the
+  Champion's Abomasite already did in the League. Each of a trainer's Pokémon is its own fight, so a Champion's Mega and
+  Gigantamax never share one. Nicholas's Abomasnow Mega Evolves in every tier, as it does in the League.
+- **Its switch** (docs/15 §20): Admin → Config → features: **Elite Rebattle (small worlds)** (`worldRebattle`), Off by
+  default, and the Elite Rebattle's own switch must be on too. For a signed-in player the server confirms it
+  (`world_rebattle_open()`, 0160) before START. Off: the world plays as before (no square, its page sends the player
+  out, as any event's).
+- **The world's leaderboard** still ends at its League (`rebattleOnBoard`): the rebattle is a bonus for its last days,
+  not a step of its race. When the world ends its progress stays in the save, unseen.
+- Files: `src/engine/powers.ts` (`enemyPlanFor`), `src/engine/rebattle.ts` (`rebattleRegions`),
+  `src/engine/events.ts` (`worldRebattleOn`, `eventUnlocked`), `src/store/rebattle.ts` (`startRebattleChecked`),
+  `src/screens/events/world.tsx` (its square), `tests/engine/snowglobe-rebattle.test.ts`,
+  `tests/snowglobe-rebattle-sql.test.ts`.
+
 ## 5. Setting it up (after the review)
 
 The Stairway of Plates (§4.5): 0122 carries the Hall of Origin's mode (its look, its numbers and its raid's Plates);
@@ -498,6 +538,14 @@ its switch comes with 0127 (step 7).
    gift in its `smallWorlds` entry, and `configVersion`. `supabase/seed.sql` carries it too (inlined). Then Admin →
    Config → Starting gift (small worlds): **On for admin** to try it (a fresh start in the world: reset your progress
    there first), **On for everyone** before the event opens.
+
+11. **The Frost League's Elite Rebattle** (§4.8), once the client is deployed: run in the Supabase SQL editor
+   [`supabase/migrations/0160_snowglobe_rebattle.sql`](https://github.com/Splifingald/pokedice/blob/ccr-d59aa1f8-parir4/supabase/migrations/0160_snowglobe_rebattle.sql)
+   (after 0122; generated by `pnpm snowglobe-valley --rebattle-sql`; safe to run again). It writes the 20 tier
+   trainers, the world's lineup inside `rebattleLineups` (every region's kept), the switch `worldRebattle` (Off, an
+   admin's own kept), `world_rebattle_open()`, and bumps `configVersion`. `supabase/seed.sql` carries it too (inlined).
+   Then Admin → Config → **Elite Rebattle (small worlds)**: **On for admin** to try it (the Frost League won in the
+   world), **On for everyone** to open it.
 
 Later changes, once 0122 has run on live, come as patches of their own (as Haunted Hollow's 0055 onwards), never by
 regenerating 0122 (`tests/snowglobe-valley-sql.test.ts` checks that 0122 and its patches land what the script writes).

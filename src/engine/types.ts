@@ -794,6 +794,11 @@ export interface TrainerMon {
   shiny?: boolean
   /** Dealt with its family's hidden talent for this fight (docs/51): never set in the data. */
   talent?: boolean
+  /**
+   * The power this Pokémon uses, the content's choice (Snowglobe Valley's Elite Rebattle, docs/64 §4.8): it Mega
+   * Evolves, Gigantamaxes or opens with its Z-Move whatever its place in the team, the region or the player's unlocks.
+   */
+  power?: PowerKind
 }
 
 export type TrainerRole = 'trainer' | 'leader' | 'elite' | 'champion'
@@ -1536,6 +1541,11 @@ export interface GameConfig {
    * last form brings a shiny Rotom at `prizeLevel`. Migration 0153 inserts the same row; the server reads `access`.
    */
   rotomRoom: { access: EventAccess; prizeLevel: number }
+  /**
+   * The Elite Rebattle inside a small world (docs/64 §4.8): its League again in four tiers, once won, for a world with
+   * a lineup. Migration 0160 inserts the same row; the server reads `access` (world_rebattle_open).
+   */
+  worldRebattle: { access: EventAccess }
   /**
    * The player cap (docs/74): how many players the game takes at once, the rest waiting in line. Migration 0157 inserts
    * the same row and the server alone applies it (ccu_join); the game reads it only for the rules' numbers. The admin

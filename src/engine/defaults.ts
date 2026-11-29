@@ -497,6 +497,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   // The Rotom Room (docs/73): off until the admin switches it on; the complete Rotom Pokédex brings a shiny Rotom
   // Lv.44, the room's own level. Migration 0153 inserts the same row.
   rotomRoom: { access: 'off', prizeLevel: 44 },
+  worldRebattle: { access: 'off' },
   ccu: {
     access: 'off',
     cap: 30,

@@ -21,10 +21,10 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { DEFAULT_PORTAL_RUN, PLATE_BARS } from '../src/engine/portalMode'
 import { DEFAULT_TRACKS } from '../src/engine/tracksMode'
-import type { BundleRaw, PortalRunMode, Region, SmallWorld } from '../src/engine/types'
+import type { BundleRaw, PortalRunMode, Region, SmallWorld, Trainer } from '../src/engine/types'
 import { DEFAULT_WHITEOUT } from '../src/engine/whiteoutMode'
-import { stableUuid } from './seed'
-import { balls, buildAreas, worldSql, type AreaSpec, type WorldContent } from './world-content'
+import { stableUuid, upsert } from './seed'
+import { balls, buildAreas, trainerOf, worldSql, type AreaSpec, type TrainerSpec, type WorldContent } from './world-content'
 import { DEFAULT_TIME_RACE } from '../src/engine/timeRaceMode'
 
 /**
@@ -1123,6 +1123,123 @@ const SHOP: SmallWorld['shop'] = [
   { key: 'peat-block', price: 200, limit: null },
 ]
 
+/**
+ * The Frost League's Elite Rebattle (docs/64 §4.8, the user's brief of 2026-11-29): its Elite Four and Champion again
+ * once the League is won, in the game's four tiers, around +5, +10, +15 and +20 levels over the League's. Mostly their
+ * League teams, a Pokémon changed here and there; the Champion's Abomasnow Mega Evolves in every tier (as in the
+ * League); from Gold he also brings a Lapras that Gigantamaxes, and in Diamond his Weavile opens with its Z-Move while
+ * each Elite Four member has one Pokémon that Mega Evolves. No Ghost type (the world's rule: a team of Normal types
+ * couldn't touch it). Sprites are the League's.
+ */
+export const REBATTLE_TIERS = ['bronze', 'silver', 'gold', 'diamond'] as const
+type RebattleTierId = (typeof REBATTLE_TIERS)[number]
+
+const ELITE = { role: 'elite' as const, items: ['hyper-potion'] }
+const CHAMPION = { name: 'Champion Nicholas', sprite: 'kalos/wulfric', role: 'champion' as const, items: ['hyper-potion'] }
+const FJORD = { name: 'Elite Four Fjord', sprite: 'kalos/elite-siebold', ...ELITE }
+const GUNNAR = { name: 'Elite Four Gunnar', sprite: 'kalos/elite-wikstrom', ...ELITE }
+const DRASNA = { name: 'Elite Four Drasna', sprite: 'kalos/elite-drasna', ...ELITE }
+const HOLLY = { name: 'Elite Four Holly', sprite: 'hoenn/elite-glacia', ...ELITE }
+
+export const REBATTLE: Record<RebattleTierId, TrainerSpec[]> = {
+  // League + 5: the League's teams.
+  bronze: [
+    { ...FJORD, team: [[87, 58], [131, 58], [91, 59]] },
+    { ...GUNNAR, team: [[10102, 60], [823, 60], [601, 61]] },
+    { ...DRASNA, team: [[334, 62], [149, 62], [998, 63]] },
+    { ...HOLLY, team: [[362, 62], [365, 63], [10104, 63]] },
+    { ...CHAMPION, team: [[473, 64], [461, 64], [460, 65, 'mega']] },
+  ],
+  // League + 10: Lanturn for Dewgong, Bronzong for Corviknight, Vanilluxe for Glalie, Frosmoth for Weavile.
+  silver: [
+    { ...FJORD, team: [[171, 63], [131, 63], [91, 64]] },
+    { ...GUNNAR, team: [[10102, 65], [437, 65], [601, 66]] },
+    { ...DRASNA, team: [[334, 67], [149, 67], [998, 68]] },
+    { ...HOLLY, team: [[584, 67], [365, 68], [10104, 68]] },
+    { ...CHAMPION, team: [[473, 69], [873, 69], [460, 70, 'mega']] },
+  ],
+  // League + 15: Lapras goes to the Champion, who Gigantamaxes it; Milotic, Tinkaton and Avalugg come in.
+  gold: [
+    { ...FJORD, team: [[87, 68], [350, 68], [91, 69]] },
+    { ...GUNNAR, team: [[959, 70], [823, 70], [601, 71]] },
+    { ...DRASNA, team: [[334, 72], [149, 72], [998, 73]] },
+    { ...HOLLY, team: [[362, 72], [713, 73], [10104, 73]] },
+    { ...CHAMPION, team: [[473, 74], [131, 74, 'gmax'], [460, 75, 'mega']] },
+  ],
+  // League + 20: one Mega each (Gyarados, Skarmory, Baxcalibur, Glalie), and the Champion's Z-Move, Gigantamax and Mega.
+  diamond: [
+    { ...FJORD, team: [[87, 73], [91, 73], [130, 74, 'mega']] },
+    { ...GUNNAR, team: [[10102, 75], [823, 75], [227, 76, 'mega']] },
+    { ...DRASNA, team: [[334, 77], [149, 77], [998, 78, 'mega']] },
+    { ...HOLLY, team: [[365, 78], [10104, 78], [362, 78, 'mega']] },
+    { ...CHAMPION, team: [[461, 79, 'z'], [131, 79, 'gmax'], [460, 80, 'mega']] },
+  ],
+}
+
+/** The rebattle's trainers (stable ids, one per member and tier) and the lineup the game reads (`rebattleLineups`). */
+export function snowglobeRebattle(): { trainers: Trainer[]; lineups: Record<RebattleTierId, string[]> } {
+  const trainers: Trainer[] = []
+  const lineups = {} as Record<RebattleTierId, string[]>
+  for (const tier of REBATTLE_TIERS) {
+    const made = REBATTLE[tier].map((t) => trainerOf(id, `frost-league-rebattle:${tier}`, t))
+    trainers.push(...made)
+    lineups[tier] = made.map((t) => t.id)
+  }
+  return { trainers, lineups }
+}
+
+/**
+ * The rebattle as a migration (0160): its trainers upserted, Snowglobe Valley's lineup set inside `rebattleLineups`
+ * (every other region's kept), the switch's row (Off; an existing one kept), world_rebattle_open() for the server's
+ * check, and the content version + 1. Safe to run again.
+ */
+export function snowglobeRebattleSql(): string {
+  const { trainers, lineups } = snowglobeRebattle()
+  const q = (v: string) => `'${v.replace(/'/g, "''")}'`
+  return [
+    '-- Snowglobe Valley\'s Elite Rebattle (docs/64 §4.8), the user\'s brief of 2026-11-29. Generated by',
+    '-- `pnpm snowglobe-valley --rebattle-sql`: do not edit by hand. Run after 0122; safe to run again. supabase/seed.sql',
+    '-- inlines it.',
+    '-- 1. The Frost League\'s tier trainers (four tiers × the Elite Four and Champion Nicholas).',
+    "-- 2. Their lineup in game_config `rebattleLineups`, under the world's region (every other region's kept).",
+    '-- 3. game_config `worldRebattle`: the switch, Off (an existing one kept).',
+    '-- 4. world_rebattle_open(): the switch as the server reads it for the caller, as rotom_room_open() (0154). The game',
+    "--    asks it before a signed-in player starts a world's rebattle, so an old build can't fight it while it's off.",
+    '-- 5. configVersion + 1, so players fetch the new content.',
+    'begin;',
+    '',
+    '-- 1.',
+    upsert(
+      'trainers',
+      ['id', 'name', 'sprite_url', 'team', 'role', 'badge', 'upgrade_level', 'battle_background', 'rival_of', 'items'],
+      trainers.map((t) => [t.id, t.name, t.spriteUrl, t.team, t.role, t.badge, t.upgradeLevel, t.battleBackground, null, t.items ?? []]),
+      ['id'],
+    ),
+    '',
+    '-- 2.',
+    "insert into game_config (key, value) values ('rebattleLineups', '{}'::jsonb) on conflict (key) do nothing;",
+    `update game_config set value = (case when jsonb_typeof(value) = 'object' then value else '{}'::jsonb end) || jsonb_build_object(${q(REGION_ID)}, ${q(JSON.stringify(lineups))}::jsonb) where key = 'rebattleLineups';`,
+    '',
+    '-- 3.',
+    `insert into game_config (key, value) values ('worldRebattle', '{"access": "off"}'::jsonb) on conflict (key) do nothing;`,
+    '',
+    '-- 4. An odd value is off; never null.',
+    'create or replace function world_rebattle_open()',
+    'returns boolean',
+    'language sql stable security definer set search_path = public as $$',
+    "  select coalesce(a = 'all' or (a = 'admin' and is_admin()), false)",
+    "  from (select coalesce((select value ->> 'access' from game_config where key = 'worldRebattle' and jsonb_typeof(value) = 'object'), 'off') a) x",
+    '$$;',
+    'revoke all on function world_rebattle_open() from public;',
+    'grant execute on function world_rebattle_open() to anon, authenticated;',
+    '',
+    '-- 5.',
+    "insert into game_config (key, value) values ('configVersion', '1'::jsonb) on conflict (key) do update set value = to_jsonb(coalesce((game_config.value #>> '{}')::int, 0) + 1);",
+    'commit;',
+    '',
+  ].join('\n')
+}
+
 /** Its region row, areas, trainers and world settings. */
 export function snowglobe(): WorldContent {
   const { areas, trainers } = buildAreas(id, REGION_ID, ORDER0, AREAS)
@@ -1166,20 +1283,24 @@ export function snowglobe(): WorldContent {
 /** The bundle with Snowglobe Valley in it: an earlier copy of it replaced, everything else as it was. */
 export function withSnowglobe(b: BundleRaw): BundleRaw {
   const h = snowglobe()
+  const rb = snowglobeRebattle()
   const areaIds = new Set(h.areas.map((a) => a.id))
-  const trainerIds = new Set(h.trainers.map((t) => t.id))
+  const trainerIds = new Set([...h.trainers, ...rb.trainers].map((t) => t.id))
   const config = b.config as Record<string, unknown> & {
     smallWorlds?: { access?: string; previewAccess?: string; list?: Partial<SmallWorld>[] }
+    rebattleLineups?: Record<string, unknown>
   }
   const worlds = config.smallWorlds ?? {}
   return {
     ...b,
     regions: [...(b.regions ?? []).filter((r) => r.id !== REGION_ID), h.region],
     areas: [...b.areas.filter((a) => !areaIds.has(a.id) && a.regionId !== REGION_ID), ...h.areas],
-    trainers: [...b.trainers.filter((t) => !trainerIds.has(t.id)), ...h.trainers],
+    trainers: [...b.trainers.filter((t) => !trainerIds.has(t.id)), ...h.trainers, ...rb.trainers],
     config: {
       ...config,
       configVersion: Number(config.configVersion ?? 0) + 1,
+      // Its Elite Rebattle's lineup (docs/64 §4.8), beside every region's.
+      rebattleLineups: { ...config.rebattleLineups, [REGION_ID]: rb.lineups },
       // The switch stays where the admin left it.
       smallWorlds: {
         ...worlds,
@@ -1205,6 +1326,12 @@ export function snowglobeSql(): string {
 
 async function main() {
   const args = process.argv.slice(2)
+  if (args[0] === '--rebattle-sql') {
+    if (!args[1]) throw new Error('Usage: pnpm snowglobe-valley --rebattle-sql <out.sql>')
+    await writeFile(path.resolve(args[1]), snowglobeRebattleSql())
+    console.log(`✓ Snowglobe Valley's Elite Rebattle SQL → ${args[1]}`)
+    return
+  }
   if (args[0] === '--sql') {
     if (!args[1]) throw new Error('Usage: pnpm snowglobe-valley --sql <out.sql>')
     await writeFile(path.resolve(args[1]), snowglobeSql())
