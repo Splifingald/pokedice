@@ -118,12 +118,18 @@ function modRow(m: RaidMod, t: T): RuleRow {
       }
     case 'chip':
       return { icon, title: t(`${k}.${m.who}.title`), text: t(`${k}.${m.who}`, { pct: pct(m.pct) }) }
-    case 'shift':
+    case 'shift': {
+      // Arceus's own order (docs/40): which bars bring a random type, which the one that hits hardest.
+      const after = (how: string) =>
+        (m.order ?? []).flatMap((x, i) => (x === how ? [String(i + 1)] : [])).join(', ') || '—'
       return {
         icon,
         title: t(`${k}.title`),
-        text: t(m.bars ? `${k}.bars` : `${k}.text`, { bars: (m.bars ?? []).join(', ') }),
+        text: m.order
+          ? t(`${k}.order`, { random: after('random'), best: after('best') })
+          : t(m.bars ? `${k}.bars` : `${k}.text`, { bars: (m.bars ?? []).join(', ') }),
       }
+    }
     case 'absorb':
       return { icon, title: t(`${k}.title`), text: t(`${k}.text`, { type: typeName(m.type) }) }
     case 'strikeMult':
@@ -178,7 +184,7 @@ function finalText(special: RaidSpecial, dex: number, data: GameData, t: T): str
   if (f?.regen) parts.push(t('ui.raid.final.regen'))
   if (f?.reflect) parts.push(t('ui.raid.final.reflect', { pct: pct(f.reflect) }))
   if (f?.harden) parts.push(t('ui.raid.final.harden', { n: f.harden }))
-  if (f?.shiftEvery) parts.push(t('ui.raid.final.shiftEvery'))
+  if (f?.shiftEvery) parts.push(t(f.shiftEvery === 'random' ? 'ui.raid.final.shiftRandom' : 'ui.raid.final.shiftEvery'))
   if (f?.stellar) parts.push(t('ui.raid.final.stellar'))
   return parts.length ? parts.join(' · ') : t('ui.raid.final.none')
 }

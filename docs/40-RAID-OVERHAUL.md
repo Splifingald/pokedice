@@ -26,7 +26,7 @@ answers true for everyone, so the server takes a Mega raid's key from every play
 | HP per bar | **Tuned per raid** by simulation (§4) so each tier lands on a target with the rules playing |
 | Rules | Each raid's own (§3), from a set of mechanics: weather and terrain, telegraphed attacks you can interrupt, combo-only shields, type changes against the side it faces, strikes on every side, healing, dice gained… |
 | Dice effects | **Kept out**: weather boosts attacks (×), it doesn't change faces; no "one face is enough" rule (the status faces rework made every status a one-face status); no dice tricks (frozen, eaten or flipped dice, drained rerolls) — the user's answers |
-| Last bar | **Every raid has one**: trios +1 die and no strike on everyone; box and apex legends more dice, a form, or a type change, **never a double strike** (the user removed it from every family); Lugia, Ho-Oh, Xerneas and Yveltal no spread either; Kyurem nothing; Arceus no die, a new plate before every strike |
+| Last bar | **Every raid has one**: trios +1 die and no strike on everyone; box and apex legends more dice, a form, or a type change, **never a double strike** (the user removed it from every family); Lugia, Ho-Oh, Xerneas and Yveltal no spread either; Kyurem nothing; Arceus no die, a random new plate before every strike (never the one it has) |
 | Mega before Kalos | **None.** Mewtwo, Gyarados, Latias, Latios, Rayquaza, Kyogre, Groudon and Heatran fight their normal form in their raid |
 | Mega raids | **After Kalos**, in the same area: the Mega or Primal form, once that raid is caught **and** Mega Evolution is earned in Kalos (Korrina's badge, `powerEarned`). A win gives its gem or orb, the **only way** to get it (off the Mart's shelf with the switch on). Nothing to catch |
 | Intros | **Each legendary's own entrance** (§5); the Ultra Beasts share an Ultra Wormhole, the Paradox Pokémon a time rift; red Gyarados and Rotom keep the storm |
@@ -159,7 +159,7 @@ The table is the content of `RAID_SPECIALS` and `MEGA_RAIDS` (level · bars × H
 | Iron Boulder | The Paradox Sightings | paradox | 75 · 3 × 2.4 · 8 | rock ×1.25 (its own) | — | +psychic |
 | Iron Crown | The Paradox Sightings | paradox | 75 · 3 × 2.3 · 8 | steel ×1.25 (its own) | — | +psychic |
 | Terapagos | The Area Zero Underdepths | apex | 85 · 5 × 0.65 · 9 | — | First 2 hits per bar halved; Charged spread every 3 | +normal, normal, hits every side ×0.6, Stellar: super effective on all |
-| Arceus | The Hall of Origin (daily raid) | mythic | 70 · 5 × 0.65 · 9 | — | Type change (its forms); Charged spread every 3 | new plate every strike |
+| Arceus | The Hall of Origin (daily raid) | mythic | 70 · 5 × 0.85 · 9 | — | Type change (its forms), the user's rules of 2026-11-29: none at the start; after bars 1 and 2 a random plate, after bar 3 the one that hits hardest; never the same type twice in a row; no charged attack any more | a random plate before every strike |
 
 **Mega raids** (after Kalos; the win gives the gem or orb):
 
@@ -245,3 +245,13 @@ Now: run 0084 (above) once the client is deployed; nothing to switch. Before it:
   shield, last bar, Arceus's plate, a Mega raid's form and die, determinism; every raid and Mega raid plays to its end.
 - `tests/engine/mega-raids.test.ts`: which Mega raids, their lock, the win's gem, the Mart's shelf.
 - `tests/engine/popups.test.ts`: the rules pop-up's place in the queue.
+
+## Arceus's rules of 2026-11-29
+
+The user's call, for the daily raid and Snowglobe Valley's Hall of Origin alike (its raid plays the daily rules,
+docs/64 §4.5): Arceus no longer changes type as the fight starts, only once its first bar is broken. Its 1st and 2nd
+changes (bars 2 and 3) are random, its 3rd (bar 4) is the type that hits the side it faces hardest, and on its last bar
+it takes a random type before every strike; two changes in a row are never the same type (`shift.order`,
+`final.shiftEvery: 'random'`, `raidTypeChange` in `battle.ts`). Its telegraphed spread attack is gone. Those made it far
+easier (0.65× a bar won 86 % in `pnpm raid-overhaul-balance`, 42 % before), so each bar is now **0.85×** its HP: 33 %,
+its target 35 %. Tests: `tests/engine/raid-overhaul.test.ts` (Arceus's type changes).

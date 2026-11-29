@@ -8,6 +8,7 @@ import {
   makeBattler,
   raidFormShift,
   raidPlate,
+  raidTypeChange,
   reduce,
   startDuelStep,
   unleashForm,
@@ -32,6 +33,7 @@ import {
   weatherBoosts,
   type RaidMod,
   type RaidMove,
+  type ShiftHow,
   type RaidSpecial,
   type RaidTerrain,
   type RaidWeather,
@@ -406,7 +408,7 @@ export function createRaid(
   if (special) {
     if (special.weather || special.terrain)
       log.push({ kind: 'raid_field', weather: special.weather ?? null, terrain: special.terrain ?? null })
-    newBar(s, 0, data, log)
+    newBar(s, 0, data, log, rng)
   }
   // A raid of one bar starts on its last.
   if (s.bars === 1) unleash(s, data, log)
@@ -587,7 +589,7 @@ function sideTurn(s: RaidState, sideIdx: number, data: GameData, rng: Rng, log: 
   // Its burn or poison (or the weather) K.O.'d it as its turn began: the side's next Pokémon takes the turn, rather
   // than coming in only to take the raid Pokémon's strike (Ash's report, 2026-11-18). Bounded by the team's size.
   if (duel.phase === 'done' && !live(duel.player[duel.activeIndex]!)) {
-    settle(s, sideIdx, duel, bossHp, step, log, data, 'side')
+    settle(s, sideIdx, duel, bossHp, step, log, data, rng, 'side')
     if (s.phase === 'running' && !side.out) sideTurn(s, sideIdx, data, rng, log)
     return
   }
@@ -606,7 +608,7 @@ function sideTurn(s: RaidState, sideIdx: number, data: GameData, rng: Rng, log: 
       log.push(...r.log)
     }
   }
-  settle(s, sideIdx, duel, bossHp, step, log, data, 'side')
+  settle(s, sideIdx, duel, bossHp, step, log, data, rng, 'side')
 }
 
 function bossTurn(s: RaidState, after: number, data: GameData, rng: Rng, log: RaidLogEntry[]) {
@@ -692,7 +694,8 @@ function bossTurn(s: RaidState, after: number, data: GameData, rng: Rng, log: Ra
     }
   }
   const fin = sp.final ? sp.def.final : undefined
-  if (fin?.shiftEvery) shiftType(s, activeOf(s.sides[sideIdx]!), data, log)
+  if (fin?.shiftEvery === 'random') typeChange(s, activeOf(s.sides[sideIdx]!), 'random', data, rng, log)
+  else if (fin?.shiftEvery) shiftType(s, activeOf(s.sides[sideIdx]!), data, log)
   if (fin?.spread) return strikeAll(s, sideIdx, mult * fin.spread, data, rng, log)
   const twice = modOf(s, 'twice')
   if (twice && (twice.every == null || s.round % twice.every === 0)) {
@@ -741,7 +744,7 @@ function strike(s: RaidState, sideIdx: number, mult: number, data: GameData, rng
     step.push(...r.log)
   }
   log.push(...step)
-  settle(s, sideIdx, duel, bossHp, step, log, data, 'boss')
+  settle(s, sideIdx, duel, bossHp, step, log, data, rng, 'boss')
   s.boss.dice = dice
 }
 
@@ -764,6 +767,7 @@ function settle(
   step: LogEntry[],
   log: RaidLogEntry[],
   data: GameData,
+  rng: Rng,
   who: Who = 'side',
 ) {
   const side = s.sides[sideIdx]!
@@ -774,7 +778,7 @@ function settle(
   if (s.special) afterStep(s, sideIdx, duel, step, harm, log, who)
   if (s.boss.hp <= 0) {
     // What the step took past the bar carries into the next one.
-    breakBar(s, Math.max(0, harm - bossHpBefore), sideIdx, log, data)
+    breakBar(s, Math.max(0, harm - bossHpBefore), sideIdx, log, data, rng)
     if (s.phase !== 'running') return
   }
   knockouts(s, log, who === 'boss' ? sideIdx : null)
@@ -948,7 +952,7 @@ function endOfRound(s: RaidState, rng: Rng, log: RaidLogEntry[]) {
 }
 
 /** A new bar (0: the first): its shield and halved hits; its type change, the bar's die, its last bar's power. */
-function newBar(s: RaidState, sideIdx: number, data: GameData, log: RaidLogEntry[]) {
+function newBar(s: RaidState, sideIdx: number, data: GameData, log: RaidLogEntry[], rng: Rng) {
   const sp = s.special!
   const shield = modOf(s, 'shield')
   if (shield) {
@@ -964,10 +968,20 @@ function newBar(s: RaidState, sideIdx: number, data: GameData, log: RaidLogEntry
     log.push({ kind: 'raid_boost', dice: [barDie.die], cause: 'bar' })
   }
   const shift = modOf(s, 'shift')
-  if (shift && (!shift.bars || shift.bars.includes(s.broken + 1))) {
-    const facing = s.sides[sideIdx] && !s.sides[sideIdx]!.out ? sideIdx : bossTarget(s, sideIdx)
+  const facing = s.sides[sideIdx] && !s.sides[sideIdx]!.out ? sideIdx : bossTarget(s, sideIdx)
+  if (shift?.order) {
+    // Arceus's own order (docs/40): nothing as the fight starts, then one change a bar while the list lasts.
+    const how = s.broken > 0 ? shift.order[s.broken - 1] : undefined
+    if (how && facing != null) typeChange(s, activeOf(s.sides[facing]!), how, data, rng, log)
+  } else if (shift && (!shift.bars || shift.bars.includes(s.broken + 1))) {
     if (facing != null) shiftType(s, activeOf(s.sides[facing]!), data, log)
   }
+}
+
+/** A type change by its rules (`shift.order`, `final.shiftEvery: 'random'`): never to the type it has. */
+function typeChange(s: RaidState, target: Battler, how: ShiftHow, data: GameData, rng: Rng, log: RaidLogEntry[]) {
+  const e = raidTypeChange(s.boss, target, how, data, rng)
+  if (e) log.push(e)
 }
 
 /**
@@ -999,7 +1013,7 @@ function shiftType(s: RaidState, target: Battler, data: GameData, log: RaidLogEn
   log.push({ kind: 'raid_shift', type: best, dice: [...b.dice] })
 }
 
-function breakBar(s: RaidState, overflow: number, sideIdx: number, log: RaidLogEntry[], data: GameData) {
+function breakBar(s: RaidState, overflow: number, sideIdx: number, log: RaidLogEntry[], data: GameData, rng: Rng) {
   s.broken += 1
   if (s.broken >= s.bars) return finish(s, 'won', log)
   // A new bar never empties on the hit that broke the last one.
@@ -1011,7 +1025,7 @@ function breakBar(s: RaidState, overflow: number, sideIdx: number, log: RaidLogE
       delete s.special.charge
       s.special.vanished = false
     }
-    newBar(s, sideIdx, data, log)
+    newBar(s, sideIdx, data, log, rng)
   }
   takePlate(s, data, log)
   if (s.bars - s.broken === 1) unleash(s, data, log)
@@ -1131,7 +1145,7 @@ export function raidDispatch(
   }
   s.duel = null
   s.phase = 'running'
-  settle(s, sideIdx, r.state, before, r.log, log, data, 'side')
+  settle(s, sideIdx, r.state, before, r.log, log, data, rng, 'side')
   advance(s, data, rng, log)
   return { state: s, log }
 }

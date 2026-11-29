@@ -372,10 +372,10 @@ and space). The screens' rules: docs/15 §48.
   catchable here; Lv.60–64, Delibird and Eiscue Lv.52–55, Baxcalibur rare at Lv.68–70. Every type is among them (a test
   checks the 18 types, another the 4-dice rule). Migration 0161 (§5 step 12).
 - The 10th altar: shiny Arceus. The raid: **Lv.90**, foes' dice 10, teams up to Lv.90, **by the daily Arceus raid's
-  rules** (the user's call of 2026-11-29: "the same rules as normal Arceus raids"; docs/40): at each new bar it takes
-  the type that hits the side it faces hardest, it telegraphs a spread attack every 3 rounds, on its last bar it
-  changes type before every strike, and it has that raid's 5 bars at 0.65× its HP each (`raid.dailyRules`,
-  `raidSpecialFor`). Until then its Plate changed on each of 4 bars (Normal → Ice → Steel → Dragon): the bar types stay
+  rules** (the user's call of 2026-11-29: "the same rules as normal Arceus raids"; docs/40): no change as the fight
+  starts; after its 1st and 2nd bars a random type, after its 3rd the one that hits hardest, on its last bar a random
+  type before every strike, never the same type twice in a row; no charged attack; that raid's 5 bars at 0.85× its HP
+  each (`raid.dailyRules`, `raidSpecialFor`). Until then its Plate changed on each of 4 bars (Normal → Ice → Steel → Dragon): the bar types stay
   the admin's to set on a portal raid, ignored while `dailyRules` is on (Admin → Areas → portal run → "Plays its
   Pokémon's daily-raid rules").
 

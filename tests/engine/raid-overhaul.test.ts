@@ -4,7 +4,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   adjustRaidHit,
+  attackMultiplier,
+  BOSS_UID,
+  choiceFormDie,
   computeDamage,
+  makeBattler,
+  POKE_TYPES,
+  raidTypeChange,
   createRaid,
   createRng,
   MEGA_RAIDS,
@@ -143,11 +149,81 @@ describe('the rules in a fight', () => {
     }
     throw new Error('no raid reached Lugia’s last bar')
   })
-  it('Arceus takes a plate against the side it faces', () => {
-    const { log } = raid(on, 493, 2, 'daily')
-    const form = log.find((e) => e.kind === 'form')
-    if (form) expect(form).toMatchObject({ reason: 'choice' })
-    expect(kinds(log)).toContain('raid_charge')
+  describe('Arceus’s type changes (the user’s rules of 2026-11-29)', () => {
+    // Three strong sides, so most raids reach its last bar.
+    const strong = (k: number): RaidSideSeed => ({
+      owner: `Side ${k}`,
+      look: null,
+      kind: 'npc',
+      team: [0, 1, 2].map((i) => ({ uid: `s${k}-${i}`, dex: 150, level: 70, hp: 9999 })),
+    })
+    const run = (seed: number) =>
+      createRaid(
+        { boss: { dex: 493, shiny: false }, sides: [0, 1, 2].map(strong), kind: 'daily', auto: true },
+        on,
+        createRng(seed),
+      )
+    const changes = (log: RaidLogEntry[]) =>
+      log
+        .map((e, i) => ({ e, i }))
+        .filter(
+          (x): x is { e: Extract<RaidLogEntry, { kind: 'form' }>; i: number } =>
+            x.e.kind === 'form' && x.e.uid === BOSS_UID,
+        )
+    const typeOf = (dex: number) => choiceFormDie(on.species[dex]!)
+
+    it('none as the fight starts: the first comes once its first bar is broken', () => {
+      for (let seed = 1; seed <= 12; seed++) {
+        const { log } = run(seed)
+        const firstBar = log.findIndex((e) => e.kind === 'raid_bar')
+        const first = changes(log)[0]
+        if (first) expect(first.i, `seed ${seed}`).toBeGreaterThan(firstBar)
+      }
+    })
+
+    it('one change at the start of bars 2, 3 and 4, then before every strike of its last bar', () => {
+      let reachedLast = false
+      for (let seed = 1; seed <= 12; seed++) {
+        const { log } = run(seed)
+        const bars = log.map((e, i) => (e.kind === 'raid_bar' ? i : -1)).filter((i) => i >= 0)
+        const c = changes(log)
+        // Right after bars 1, 2 and 3 break: the change comes before anything else happens.
+        for (const b of bars.slice(0, 3)) expect(c.some((x) => x.i > b && x.i <= b + 3), `seed ${seed}`).toBe(true)
+        const fin = log.findIndex((e) => e.kind === 'raid_final')
+        if (fin >= 0) {
+          reachedLast = true
+          expect(c.filter((x) => x.i < fin)).toHaveLength(3)
+        }
+      }
+      expect(reachedLast).toBe(true)
+    })
+
+    it('never takes the same type twice in a row', () => {
+      for (let seed = 1; seed <= 12; seed++) {
+        const types = [493, ...changes(run(seed).log).map((x) => x.e.toDex)].map(typeOf)
+        for (let i = 1; i < types.length; i++) expect(types[i], `seed ${seed}`).not.toBe(types[i - 1])
+      }
+    })
+
+    it('no telegraphed attack any more', () => {
+      for (let seed = 1; seed <= 6; seed++) expect(kinds(run(seed).log)).not.toContain('raid_charge')
+    })
+
+    it('a change picks a random type other than its own, or the one that hits hardest', () => {
+      const target = makeBattler({ uid: 't', dex: 365, level: 70, hp: 999 }, on)
+      const best = Math.max(...POKE_TYPES.map((t) => attackMultiplier(t, target.types, on)))
+      const seen = new Set<string>()
+      for (let seed = 1; seed <= 40; seed++) {
+        const b = makeBattler({ uid: BOSS_UID, dex: 493, level: 70, hp: 999 }, on)
+        const e = raidTypeChange(b, target, 'random', on, createRng(seed))!
+        expect(typeOf(e.toDex)).not.toBe('normal')
+        seen.add(typeOf(e.toDex))
+        const c = makeBattler({ uid: BOSS_UID, dex: 493, level: 70, hp: 999 }, on)
+        const hard = raidTypeChange(c, target, 'best', on, createRng(seed))!
+        expect(attackMultiplier(typeOf(hard.toDex), target.types, on)).toBe(best)
+      }
+      expect(seen.size).toBeGreaterThan(5)
+    })
   })
   it('a Mega raid fights in its form, with the die Mega Evolving gives', () => {
     const areaId = areaOf(150)

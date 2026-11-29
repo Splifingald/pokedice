@@ -837,6 +837,34 @@ export function raidFormShift(b: Battler, target: Battler, data: GameData): Extr
 }
 
 /**
+ * A raid Pokémon changes type by its rules (Arceus, docs/40): one of its type forms other than the type it has, at
+ * random or the one that hits `target` hardest (a tie at random). Null when it has no other form.
+ */
+export function raidTypeChange(
+  b: Battler,
+  target: Battler,
+  how: 'random' | 'best',
+  data: GameData,
+  rng: Rng,
+): Extract<LogEntry, { kind: 'form' }> | null {
+  const now = b.types[0]
+  const forms = typeForms(b, data).filter((f) => choiceFormDie(f) !== now)
+  if (!forms.length) return null
+  let pool = forms
+  if (how === 'best') {
+    const score = (f: Species) => attackMultiplier(choiceFormDie(f), target.types, data)
+    const top = Math.max(...forms.map(score))
+    pool = forms.filter((f) => score(f) === top)
+  }
+  const form = pool.length === 1 ? pool[0]! : rng.pick(pool)
+  const fromDex = b.dex
+  const type = choiceFormDie(form)
+  wearForm(b, form, data)
+  b.dice = b.dice.map(() => type)
+  return { kind: 'form', side: 'enemy', uid: b.uid, fromDex, toDex: b.dex, reason: 'choice', dice: [...b.dice] }
+}
+
+/**
  * A raid Pokémon takes a set type (the Hall of Origin's Arceus, its Plate on each bar: docs/64 §4.5): its type form of
  * that type (its own species for the type it was sent out as), every die taking it. Null when it already has that type,
  * or has no such form (the bar's type is then simply skipped).

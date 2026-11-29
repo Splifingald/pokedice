@@ -28,6 +28,9 @@ export type RaidMove =
   /** Hits every side, and costs it 5 % of its bar. */
   | 'blast'
 
+/** How a type change picks (`shift.order`, `final.shiftEvery`): a type at random, or the one that hits hardest. */
+export type ShiftHow = 'random' | 'best'
+
 export type RaidMod =
   /** A move charged a round ahead, every `every` rounds; 20 % of a bar dealt while it charges interrupts it. */
   | { k: 'telegraph'; every: number; move: RaidMove }
@@ -52,8 +55,10 @@ export type RaidMod =
   /**
    * At each new bar (or only at `bars`, counted from 1), it takes the type that hits the side it faces hardest: one of
    * its menu forms (Arceus's plates, Ogerpon's masks) when it has them, else `types`, its `from` dice turning that type.
+   * `order` (Arceus, the user's rules of 2026-11-29): none as the fight starts; at the start of bar 2, 3… the next of
+   * these, a random type form or the one that hits hardest, never the type it has; no change past the list's end.
    */
-  | { k: 'shift'; types?: PokeType[]; from?: DieType[]; count?: number; bars?: number[] }
+  | { k: 'shift'; types?: PokeType[]; from?: DieType[]; count?: number; bars?: number[]; order?: ShiftHow[] }
   /** Attacks of this type do nothing to it, and the first one gives it a die of that type. */
   | { k: 'absorb'; type: PokeType }
   /** Its strikes are ×`mult` (on a target above `above` of its max HP, when set). */
@@ -119,8 +124,8 @@ export interface RaidFinal {
   reflect?: number
   /** For this many rounds, every hit on it does half. */
   harden?: number
-  /** It takes a new type before every strike (Arceus), not once per bar. */
-  shiftEvery?: boolean
+  /** It takes a new type before every strike (Arceus), not once per bar: the one that hits hardest, or 'random'. */
+  shiftEvery?: boolean | 'random'
   /** The form it takes (Ultra Necrozma), its dice kept. */
   form?: number
   /** Its hits land as super effective on every type (Terapagos's Stellar Form). */
@@ -373,10 +378,15 @@ export const RAID_SPECIALS: Readonly<Record<number, RaidSpecial>> = {
     mods: [{ k: 'firstHits', n: 2 }, tg('spread')],
     final: { dice: ['normal', 'normal'], spread: 0.6, stellar: true },
   }),
-  // Arceus, the daily raid (a mythical): the user's design, 5 bars so it changes plate often; no die on its last bar,
-  // where it changes plate before every strike. 1.5× its HP per bar was asked; with its plates and Judgment playing,
-  // the sims won 0 % there, so each bar is 0.65× (33 %, docs/40 §4).
-  493: S('mythic', [70, 5, 0.65, 9], { mods: [{ k: 'shift' }, tg('spread')], final: { shiftEvery: true } }),
+  // Arceus, the daily raid (a mythical): the user's design, 5 bars so it changes plate often; no die on its last bar.
+  // Its type changes (the user's rules of 2026-11-29): none as the fight starts; after its 1st and 2nd bars a random
+  // Plate, after its 3rd the one that hits hardest, and on its last bar a random Plate before every strike, never the
+  // one it has. No telegraphed spread attack any more (the same day: "remove the charging damage"). Those made it far
+  // easier (0.65× a bar: 42 % → 86 %), so each bar is 0.85× its HP: 33 % in the sims, its target 35 (docs/40 §4).
+  493: S('mythic', [70, 5, 0.85, 9], {
+    mods: [{ k: 'shift', order: ['random', 'random', 'best'] }],
+    final: { shiftEvery: 'random' },
+  }),
 }
 
 /**
