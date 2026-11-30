@@ -9,6 +9,11 @@
 --    one index read of the caller's own wins (versus_battles_one_win_realm), joined: 482 page reads for the same rows.
 -- 2. The `own_save` policy on saves reads auth.uid() once per statement, not once per row (Supabase's advisor
 --    auth_rls_initplan). Same rule.
+-- 3. work_mem 8 MB for the game's roles (anon, authenticated), from Nano's 2 MB. PostgREST reads a function's rows
+--    (`select * from versus_board()`) into a buffer of work_mem, and the board passed 2 MB (~460 teams): every call
+--    wrote it all to a temporary file and read it back, ~1.6 GB in the 13 hours after the restart of 2026-11-29, the
+--    database's largest use of the Disk IO budget. PostgREST applies the impersonated role's settings on each request;
+--    `notify pgrst` reloads them. One buffer per sort or function scan of a running request: a few dozen MB at most.
 --
 -- Run after 0139; safe to run again. supabase/seed.sql doesn't inline it (it carries 0139's board, which stays right).
 
@@ -108,4 +113,11 @@ drop policy if exists "own_save" on saves;
 create policy "own_save" on saves for all
   using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
 
+-- ---------------------------------------------------------------- 3. room for the board in memory
+
+alter role anon set work_mem = '8MB';
+alter role authenticated set work_mem = '8MB';
+
 commit;
+
+notify pgrst, 'reload config';

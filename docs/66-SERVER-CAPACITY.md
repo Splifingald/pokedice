@@ -177,6 +177,18 @@ What changed:
    different); 482 page reads instead of 12,475.
 3. **`own_save`** reads `auth.uid()` once per statement (Supabase's advisor `auth_rls_initplan`), same rule.
 
+4. **work_mem 8 MB for `anon` and `authenticated`** (0162, added 2026-11-30). PostgREST reads a function's rows
+   (`select * from versus_board()`) into a buffer of `work_mem`, 2 MB on Nano, and the board passed 2 MB (~460 teams):
+   every call wrote it all to a temporary file and read it back. After the restart of 2026-11-29 that came to 1.6 GB in
+   13 hours, the database's largest use of the budget, and the database went down again at 01:15 UTC with night
+   traffic. (A test from the SQL editor doesn't show it: there the function's rows aren't buffered the same way.)
+5. **Content kept across deploys** (`src/config/contentCache.ts`, §5's first item). The content downloaded from the
+   database was kept per build, so every deploy made every player download all of it again (~2.5 MB each). The deploy
+   of 2026-11-29 13:44 brought that wave onto a spent budget: from 13:52 the database answered nothing (522 on sign-in
+   too) until its restart at 16:53. It now keeps the tables' raw rows under the content version only, and each build
+   turns them into its content at load. The first deploy with it still downloads once per player (the old copies are
+   kept per build): deploy it at a quiet hour.
+
 Not done: the advisor's 21 foreign keys without an index. Each index is one more write on every insert and update, and
 those tables are small or rarely joined: on a write budget they would cost more than they save.
 

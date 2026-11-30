@@ -2,23 +2,24 @@
 // the build (an admin edit not yet pulled into src/data), each player downloads it once per version instead of on every
 // visit. Any failure (private mode, quota, no IndexedDB) just means downloading again.
 //
-// Kept per build too: a build reads the tables its own way (a column it doesn't know is left out, as Distortion
-// World's `mode` was by the build before it), so a copy saved by another build is downloaded again rather than trusted.
-// (2026-10-15: the old build had cached the content without `mode`, and the new one played the area as a plain one.)
-import type { BundleRaw } from '@/engine/types'
+// What is kept is the tables' rows as the database gave them (`select *`), and each build turns them into its content
+// itself (rowsToBundle) at every load. A build reads the tables its own way (a column it doesn't know is left out, as
+// Distortion World's `mode` was by the build before it, 2026-10-15), so a finished bundle saved by one build can't be
+// trusted by the next; raw rows can. Until 2026-11-30 the finished bundle was kept per build instead, so every deploy
+// made every player download all the content again (~2.5 MB each): the reloads after the deploy of 2026-11-29 came on
+// top of a spent Disk IO budget and the database stopped answering (docs/66 §6).
+import type { TableRows } from './mapping'
 
 const DB_NAME = 'pokedice'
 const STORE = 'content'
-const KEY = 'remote'
+const KEY = 'rows'
+/** Where finished bundles were kept, per build, until 2026-11-30: dropped at the next write. */
+const OLD_KEY = 'remote'
 
 interface Cached {
   version: number
-  /** The build that read it (vite.config.ts). Missing on copies saved before this check: never reused. */
-  build?: string
-  bundle: BundleRaw
+  rows: TableRows
 }
-
-const BUILD = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev'
 
 function openDb(): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
@@ -35,8 +36,8 @@ function openDb(): Promise<IDBDatabase | null> {
   })
 }
 
-/** The cached content, only when it is this version's and this build read it. */
-export async function readCachedContent(version: number): Promise<BundleRaw | null> {
+/** The cached rows, only when they are this version's. */
+export async function readCachedRows(version: number): Promise<TableRows | null> {
   const db = await openDb()
   if (!db) return null
   const hit = await new Promise<Cached | undefined>((resolve) => {
@@ -49,17 +50,18 @@ export async function readCachedContent(version: number): Promise<BundleRaw | nu
     }
   })
   db.close()
-  return hit && hit.version === version && hit.build === BUILD ? hit.bundle : null
+  return hit && hit.version === version && hit.rows ? hit.rows : null
 }
 
 /** Keeps one version: the new one replaces the last. */
-export async function writeCachedContent(version: number, bundle: BundleRaw): Promise<void> {
+export async function writeCachedRows(version: number, rows: TableRows): Promise<void> {
   const db = await openDb()
   if (!db) return
   await new Promise<void>((resolve) => {
     try {
       const tx = db.transaction(STORE, 'readwrite')
-      tx.objectStore(STORE).put({ version, build: BUILD, bundle } satisfies Cached, KEY)
+      tx.objectStore(STORE).put({ version, rows } satisfies Cached, KEY)
+      tx.objectStore(STORE).delete(OLD_KEY)
       tx.oncomplete = () => resolve()
       tx.onerror = () => resolve()
       tx.onabort = () => resolve()
