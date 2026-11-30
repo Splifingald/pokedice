@@ -738,7 +738,7 @@ export function KitchenSink() {
       <Section title="Rotom Room and Rotom Pokédex: the switch with its Rotom page, the week's card, the form bar, Home's banner (this week, caught and back Monday, complete), the five tiles, complete, the result card's line, the forms' sprites, INFO (docs/73)">
         <RotomDexBits />
       </Section>
-      <Section title="Player cap: the waiting line (first, far back, sent back for being idle, signed in, asking), its rules behind INFO (docs/74)">
+      <Section title="Player cap: the waiting line (first, far back, sent back for being idle, signed in, asking, Support me off), SUPPORT ME and its rules behind INFO (docs/74)">
         <PlayerCapBits />
       </Section>
 

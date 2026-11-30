@@ -20,14 +20,14 @@ describe('SYNC ONLINE', () => {
     expect(syncBlockedBy()).toBeNull()
   })
 
-  it('rests for 5 minutes after a successful sync', () => {
+  it('rests for 15 minutes after a successful sync', () => {
     signIn()
     const now = 1_000_000
     useCloudSync.setState({ lastAt: now })
     expect(syncBlockedBy(now + 1000)).toBe('cooldown')
     expect(syncBlockedBy(now + SYNC_COOLDOWN_MS - 1)).toBe('cooldown')
     expect(syncBlockedBy(now + SYNC_COOLDOWN_MS)).toBeNull()
-    expect(SYNC_COOLDOWN_MS).toBe(5 * 60_000)
+    expect(SYNC_COOLDOWN_MS).toBe(15 * 60_000)
   })
 
   it('waits for a running sync, a fight to end, or a save conflict to be settled', () => {

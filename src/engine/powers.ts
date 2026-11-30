@@ -327,11 +327,29 @@ export function enemyPlanFor(
   save: SaveData,
   data: GameData,
   foe: { dex: number; level: number },
-  trainer: { regionId: RegionId; role: TrainerRole; ace: boolean; items?: readonly string[] | null } | null,
+  trainer: {
+    regionId: RegionId
+    role: TrainerRole
+    ace: boolean
+    items?: readonly string[] | null
+    /** This Pokémon's own power, the content's choice (`TrainerMon.power`). */
+    power?: PowerKind | null
+  } | null,
 ): EnemyPlan | null {
   const plan: EnemyPlan = {}
   if (choiceFormsOf(data, foe.dex).length) plan.formChanges = true
   const cfg = data.config
+  // A Pokémon the content gives a power (Snowglobe Valley's Elite Rebattle, docs/64 §4.8) uses it, ace or not, whatever
+  // the region, the player's unlocks or a small world: a form it doesn't have leaves it as it is.
+  const own = trainer?.power
+  if (own) {
+    const mega = own === 'mega' ? megaFormsOf(data, foe.dex)[0] : undefined
+    const gmax = own === 'gmax' ? gmaxFormsOf(data, foe.dex)[0] : undefined
+    if (mega) plan.mega = mega.dex
+    if (gmax) plan.gmax = gmax.dex
+    if (own === 'z') plan.z = true
+    return Object.keys(plan).length ? plan : null
+  }
   // A trainer holding the ace's own Mega Gem in its items (Snowglobe Valley's Champion and his Abomasite, docs/64):
   // the ace Mega Evolves whatever the region, the player's unlocks or a small world. The gem is the content's choice.
   const held = trainer?.ace ? megaFormsOfGems(data, trainer.items ?? []) : []

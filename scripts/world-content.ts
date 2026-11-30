@@ -8,6 +8,7 @@ import type {
   BossDef,
   EncounterKind,
   LootEntry,
+  PowerKind,
   Region,
   SmallWorld,
   Trainer,
@@ -15,7 +16,8 @@ import type {
 } from '../src/engine/types'
 import { upsert } from './seed'
 
-export type Mon = [dex: number, level: number]
+/** A trainer's Pokémon; `power` is one it uses whatever the region (`TrainerMon.power`: a rebattle's Megas). */
+export type Mon = [dex: number, level: number, power?: PowerKind]
 
 export interface TrainerSpec {
   name: string
@@ -72,7 +74,7 @@ export function trainerOf(
     id: id('trainer', areaKey, t.name),
     name: t.name,
     spriteUrl: sprite(t.sprite),
-    team: t.team.map(([dex, level]) => ({ dex, level })),
+    team: t.team.map(([dex, level, power]) => ({ dex, level, ...(power && { power }) })),
     role: t.role ?? 'trainer',
     // A world's trainers give no badge (docs/21 §8c: the leaderboard keeps rows with badges only).
     badge: null,

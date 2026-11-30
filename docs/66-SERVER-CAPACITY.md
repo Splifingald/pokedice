@@ -151,6 +151,47 @@ From a read of the live logs and the code (2026-11-03), most requests first:
 8. Realtime's `app` channel only carries "Reload all": the same stamp in the inbox call (2) would free every
    connection, at the cost of "Reload all" reaching tabs within minutes rather than at once.
 
+## 6. The Disk IO budget (2026-11-29)
+
+Supabase emailed that the project was **depleting its Disk IO budget**. On the free plan the database runs on Nano
+compute (0.5 GB) and can't be scaled, so the fix is fewer writes and lighter reads. Measured on the live database
+(counters since 2026-10-11, edge logs of the last 24 h):
+
+| Source | Measure | What it cost |
+|---|---|---|
+| Save uploads (`PATCH /saves`) | ~5,000 a day; each rewrites the whole save (86 kB JSON, 27 kB stored) and its triggers | ~25 of the 45 GB of WAL, ~190 kB each: the largest writer |
+| `versus_board()` | 78k calls, ~0.5 s each | 34 GB of temporary files (95 % of all), before 0139's cache; after it still ~330 ms and 12,475 page reads a call |
+| Supabase's backups | a WAL segment switched every 2 min (`archive_timeout`) | fixed, the same for every project |
+
+What changed:
+
+1. **Automatic save uploads once a day** (the user's call): `cloudSyncMinutes` defaults to 1440 (admin → Config →
+   Cloud save, now up to 1440), and it governs every upload the game makes on its own: the timer while playing, the
+   one at load, and the one as the page hides or closes (`autoPushLeft`, `src/save/cloud.ts`). What needs the cloud copy
+   at once still pushes it right away (`pushSaveNow`: raids, trades, Versus, friends, invites, gifts, switching save).
+   **SYNC ONLINE** stays, once per **15 minutes** (was 5): a player moving to another device presses it first; if they
+   don't, the next compare keeps the copy with more progress and backs up the other, as before. The leaderboard and
+   friends' cards follow the cloud copy, so they can lag by up to a day for a player who does none of the above.
+2. **`versus_board()` lighter** (migration 0162): the cache read once into rows, the caller's switches worked out once,
+   "beaten" as one index read. Same answers, checked on the live database against the old function (456 rows, none
+   different); 482 page reads instead of 12,475.
+3. **`own_save`** reads `auth.uid()` once per statement (Supabase's advisor `auth_rls_initplan`), same rule.
+
+4. **work_mem 8 MB for `anon` and `authenticated`** (0162, added 2026-11-30). PostgREST reads a function's rows
+   (`select * from versus_board()`) into a buffer of `work_mem`, 2 MB on Nano, and the board passed 2 MB (~460 teams):
+   every call wrote it all to a temporary file and read it back. After the restart of 2026-11-29 that came to 1.6 GB in
+   13 hours, the database's largest use of the budget, and the database went down again at 01:15 UTC with night
+   traffic. (A test from the SQL editor doesn't show it: there the function's rows aren't buffered the same way.)
+5. **Content kept across deploys** (`src/config/contentCache.ts`, §5's first item). The content downloaded from the
+   database was kept per build, so every deploy made every player download all of it again (~2.5 MB each). The deploy
+   of 2026-11-29 13:44 brought that wave onto a spent budget: from 13:52 the database answered nothing (522 on sign-in
+   too) until its restart at 16:53. It now keeps the tables' raw rows under the content version only, and each build
+   turns them into its content at load. The first deploy with it still downloads once per player (the old copies are
+   kept per build): deploy it at a quiet hour.
+
+Not done: the advisor's 21 foreign keys without an index. Each index is one more write on every insert and update, and
+those tables are small or rarely joined: on a write budget they would cost more than they save.
+
 ## Setting it up
 
 1. **Run the SQL**, in Supabase → SQL Editor, in this order (seed.sql carries 0139 too):
@@ -172,3 +213,7 @@ From a read of the live logs and the code (2026-11-03), most requests first:
 6. **Supabase → Organization → Billing**: whether the spend cap is on decides Realtime's 500 or 10,000 (§1).
 7. **The load test**, when you want a number: `.env.local` gets `LOAD_TEST_SERVICE_KEY` (a secret key), then §3's
    three commands at a quiet hour.
+8. **The Disk IO fixes (§6)**: run
+   [`0162_disk_io_board.sql`](https://github.com/Splifingald/pokedice/blob/main/supabase/migrations/0162_disk_io_board.sql)
+   in Supabase → SQL Editor (seed.sql doesn't carry it). The once-a-day uploads come with the build; nothing to set in
+   admin unless a `cloudSyncMinutes` row was saved there (then set it to 1440).

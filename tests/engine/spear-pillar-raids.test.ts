@@ -67,9 +67,9 @@ describe('Spear Pillar’s raids in Snowglobe Valley', () => {
     expect(raidSpecialOf(DIALGA, 'progress')!.mods.map((m) => m.k)).toEqual(['telegraph'])
   })
 
-  it('the Hall of Origin’s Arceus keeps its Plates bar by bar, none of these effects', () => {
-    expect(portalRaidRules(data, HALL.id)?.barTypes).toEqual(HALL_OF_ORIGIN_RUN.raid!.barTypes)
-    expect(raidSpecialFor(data, 493, 'progress', HALL.id)).toBeNull()
+  it('the Hall of Origin’s Arceus plays the daily Arceus raid’s rules, none of these effects', () => {
+    expect(portalRaidRules(data, HALL.id)?.dailyRules).toBe(HALL_OF_ORIGIN_RUN.raid!.dailyRules)
+    expect(raidSpecialFor(data, 493, 'progress', HALL.id)!.mods).toEqual(raidSpecialOf(493, 'daily')!.mods)
   })
 
   it('Palkia: the snow hurts every Pokémon out each round, Ice types too, never Palkia', () => {

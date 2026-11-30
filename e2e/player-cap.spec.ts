@@ -61,7 +61,12 @@ test('full at start: the line, its place, in by itself, then the token on every 
   await expect(
     page.getByText('Too many players currently on the game for the server capacity, please try again later.'),
   ).toBeVisible()
+  await expect(page.getByText('Server load is too high')).toBeVisible()
   await expect(page.getByRole('status').filter({ hasText: 'You are #3 in line' })).toBeVisible()
+  // SUPPORT ME, at its foot, opens Support me over the line.
+  await page.getByRole('button', { name: 'SUPPORT ME' }).click()
+  await expect(page.getByRole('dialog', { name: 'Support me' })).toBeVisible()
+  await page.getByRole('dialog', { name: 'Support me' }).getByRole('button', { name: 'OK' }).click()
   await page.getByRole('button', { name: /Info: how Waiting line works/ }).click()
   await expect(
     page.getByRole('dialog', { name: 'Waiting line' }).getByText('Room for 30 players at once'),

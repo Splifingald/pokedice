@@ -19,6 +19,7 @@ const PATCHES = [
   '0155_spear_pillar_clock.sql',
   '0156_spear_pillar_clock_6_5.sql',
   '0159_hall_of_origin_landings.sql',
+  '0161_hall_of_origin.sql',
 ]
 const runAll = async () => {
   await db.exec(sql(FILE))
@@ -77,8 +78,8 @@ describe('0122: Snowglobe Valley', () => {
     expect(worlds.access).toBe('everyone')
     expect(worlds.list.map((w) => w.id)).toEqual(['haunted-hollow-2026', WORLD_ID])
     expect(worlds.list[1]).toEqual(JSON.parse(JSON.stringify(h.world)))
-    // 0122, then 0150, 0151, 0152, 0155, 0156 and 0159.
-    expect(await cfg('configVersion')).toBe(127)
+    // 0122, then 0150, 0151, 0152, 0155, 0156, 0159 and 0161.
+    expect(await cfg('configVersion')).toBe(128)
   })
 
   it('has the script’s starters and wild pools once 0150 has run', async () => {
@@ -184,6 +185,6 @@ describe('0122: Snowglobe Valley', () => {
     expect(await count('select count(*)::int n from area_wild_pool')).toBe(
       h.areas.reduce((n, a) => n + a.wildPool.length, 0),
     )
-    expect(await cfg('configVersion')).toBe(134)
+    expect(await cfg('configVersion')).toBe(136)
   })
 })

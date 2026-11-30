@@ -5,10 +5,10 @@
 // being played can be fought. Victory Road II and League II, the endgame lap this replaces, are gone (LEAGUE_II below moves old saves).
 import { trainerGoldFor } from './economy'
 import type { Encounter } from './encounters'
-import { areaProgressAnywhere } from './events'
+import { areaProgressAnywhere, worldRebattleOn } from './events'
 import { wipeHeals } from './extreme'
 import { earnedGold, type LiveSet } from './liveEvents'
-import { regionOf } from './regions'
+import { isWorldRegion, regionOf } from './regions'
 import { asSeenBy, playerSideOf } from './rival'
 import { awardBattleXp, getArea, type OwedGold, type RunEvent } from './run'
 import { instanceMaxHp } from './progression'
@@ -76,11 +76,16 @@ export function leagueArea(data: GameData, regionId: string): Area | undefined {
   return id ? data.areas.find((a) => a.id === id) : undefined
 }
 
-/** Regions with a rebattle: a League and a lineup for every tier. */
+/**
+ * Regions with a rebattle: a League and a lineup for every tier. A small world's region (never "enabled": it is no
+ * stop on the road) has one while the world rebattle's switch is on (docs/64 §4.8).
+ */
 export function rebattleRegions(data: GameData): string[] {
   const lineups = data.config.rebattleLineups
+  const worlds = worldRebattleOn(data)
   return data.regions
-    .filter((r) => r.enabled !== false && leagueArea(data, r.id) && rebattleTiers(data).every((t) => (lineups[r.id]?.[t.id] ?? []).length))
+    .filter((r) => (isWorldRegion(data, r.id) ? worlds : r.enabled !== false))
+    .filter((r) => leagueArea(data, r.id) && rebattleTiers(data).every((t) => (lineups[r.id]?.[t.id] ?? []).length))
     .map((r) => r.id)
 }
 

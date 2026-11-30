@@ -7,6 +7,7 @@ import {
   compileGameData,
   deckAbilities,
   deckCounts,
+  effectiveStats,
   lootCopies,
   evolutionsIn,
   isTradeEvolution,
@@ -125,9 +126,10 @@ describe('Snowglobe Valley', () => {
     expect(raid).toEqual({
       level: 90,
       upgradeLevel: 10,
-      bars: 4,
+      bars: 5,
       teamCap: 90,
-      barTypes: ['normal', 'ice', 'steel', 'dragon'],
+      // The daily Arceus raid's rules (the user's call of 2026-11-29), not its Plates bar by bar.
+      dailyRules: true,
     })
     // The world's only portal run, and its mode reaches the migration (worldSql writes modes).
     expect(h.areas.filter((a) => a.mode?.kind === 'portal').map((a) => a.name)).toEqual(['Hall of Origin'])
@@ -273,6 +275,17 @@ describe('Snowglobe Valley', () => {
             expect(m.level, `${a.name}: ${data.trainers[id]!.name}'s ${data.species[m.dex]!.name}`).toBeGreaterThanOrEqual(at)
         }
     }
+  })
+
+  it('deals in the Hall of Origin every Pokémon of the world that reaches 4 dice, fully evolved, not legendary', () => {
+    // The user's call of 2026-11-29: its Pokémon weren't diverse enough.
+    const strong = [...regionSpecies(data, REGION_ID)].filter((d) => {
+      const s = data.species[d]!
+      return !s.evolutions.length && !isLegendary(data, d) && effectiveStats(s, data.config.maxLevel, data).dice.length >= 4
+    })
+    const hall = h.areas.find((a) => a.name === 'Hall of Origin')!.wildPool.map((w) => w.dex)
+    expect([...hall].sort((x, y) => x - y)).toEqual(strong.sort((x, y) => x - y))
+    expect(hall.length).toBeGreaterThanOrEqual(50)
   })
 
   it('has no legendary or mythical but its prizes', () => {
