@@ -2,15 +2,15 @@
 // each player gets their copy of every running message whose badge range takes their count, once; a signed-in player
 // is counted on their trainer card when the server has one; a stopped message reaches no one new; a guest's copies
 // follow them into their account; the copies are developer's messages whose gifts open once (0048); only the claim
-// writes one; the admin's numbers; an end date (0163) stops it by itself; and the engine's rules (engine/broadcasts.ts)
-// give the same answers.
+// writes one; the admin's numbers; an end date (0163) stops it by itself; other languages (0164) reach the player's
+// game; and the engine's rules (engine/broadcasts.ts) give the same answers.
 // Supabase's own pieces (the auth schema, the anon / authenticated roles) are stood in for at the top, as in
 // welcome-back-sql.test.ts.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { broadcastEnded, broadcastReaches } from '@/engine'
+import { broadcastEnded, broadcastReaches, broadcastTextIn, broadcastTranslationsOk } from '@/engine'
 
 const MIG = path.join(__dirname, '..', 'supabase', 'migrations')
 const sql = (file: string) => readFileSync(path.join(MIG, file), 'utf8')
@@ -77,6 +77,7 @@ type Msg = {
   gifts: unknown
   gifts_claimed: boolean
   broadcast: boolean
+  broadcast_langs: unknown
 }
 const inbox = (user: string | null, device: string) =>
   as<Msg>(user, `select * from my_feedback($1)`, [device])
@@ -125,6 +126,8 @@ beforeAll(async () => {
   await db.exec(sql('0143_broadcasts.sql'))
   await db.exec(sql('0163_broadcast_expiry.sql'))
   await db.exec(sql('0163_broadcast_expiry.sql'))
+  await db.exec(sql('0164_broadcast_langs.sql'))
+  await db.exec(sql('0164_broadcast_langs.sql'))
   // The trainer cards' badges (0033's table, with 0039's realm), as much of it as the claim reads.
   await db.exec(`
     create table player_card_regions (user_id uuid, realm text not null default 'main', region text, badges text[] not null,
@@ -285,6 +288,59 @@ describe('who gets it', () => {
         JSON.stringify([{ kind: 'item', key: 'potion', qty: 0, region: 'latest' }]),
       ]),
     ).toContain('broadcasts_gifts_ok')
+  })
+})
+
+describe('other languages (0164)', () => {
+  const FR = { fr: { title: 'Bonjour', body: 'Les mots https://example.com' } }
+
+  it('the copy carries the message’s languages; English stays its own; the game picks the player’s', async () => {
+    await as(U.admin, 'delete from broadcasts')
+    const id = await post('Hello')
+    await as(U.admin, 'update broadcasts set translations = $1 where id = $2', [JSON.stringify(FR), id])
+    await post('English only')
+    expect(await claim(null, 'dev-lang', 1)).toBe(2)
+    const got = await inbox(null, 'dev-lang')
+    const hello = got.find((m) => m.title === 'Hello')!
+    expect(hello.broadcast_langs).toEqual(FR)
+    expect(got.find((m) => m.title === 'English only')!.broadcast_langs).toBeNull()
+    const english = { title: hello.title, body: hello.reply! }
+    expect(broadcastTextIn(english, hello.broadcast_langs, 'fr')).toEqual(FR.fr)
+    // A language it doesn't have, English itself, or nothing: the English.
+    expect(broadcastTextIn(english, hello.broadcast_langs, 'ja')).toBe(english)
+    expect(broadcastTextIn(english, hello.broadcast_langs, 'en')).toBe(english)
+    expect(broadcastTextIn(english, null, 'fr')).toBe(english)
+    expect(broadcastTextIn(english, { fr: { title: '', body: 'x' } }, 'fr')).toBe(english)
+    // A player's own messages carry none.
+    await as(null, `insert into feedback (device_id, title, message) values ('dev-lang', 'Mine', 'hi')`)
+    expect((await inbox(null, 'dev-lang')).find((m) => m.title === 'Mine')!.broadcast_langs).toBeNull()
+  })
+
+  it('the server and the engine take and refuse the same translations', async () => {
+    await as(U.admin, 'delete from broadcasts')
+    const id = await post('Checked')
+    const cases: [unknown, boolean][] = [
+      [{}, true],
+      [FR, true],
+      [{ ja: { title: 'こんにちは', body: '言葉' }, 'pt-BR': { title: 'Olá', body: 'Palavras' } }, true],
+      [{ en: { title: 'Hi', body: 'x' } }, false],
+      [{ xx: { title: 'Hi', body: 'x' } }, false],
+      [{ fr: { title: 'Bonjour' } }, false],
+      [{ fr: { title: ' ', body: 'x' } }, false],
+      [{ fr: { title: 'x'.repeat(121), body: 'x' } }, false],
+      [{ fr: { title: 'T', body: 'x'.repeat(4001) } }, false],
+      [{ fr: { title: 'T', body: 'x', extra: 1 } }, false],
+      [{ fr: 'Bonjour' }, false],
+      [['fr'], false],
+    ]
+    for (const [t, ok] of cases) {
+      expect(broadcastTranslationsOk(t), JSON.stringify(t)).toBe(ok)
+      const err = await fails(U.admin, 'update broadcasts set translations = $1 where id = $2', [
+        JSON.stringify(t),
+        id,
+      ])
+      expect(err === 'no error', JSON.stringify(t)).toBe(ok)
+    }
   })
 })
 

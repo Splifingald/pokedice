@@ -5,7 +5,8 @@
 // admin wrote first, and the gifts any of them carries (0048), opened through feedback_claim_gifts().
 import { create } from 'zustand'
 import { deviceId } from '@/lib/device'
-import { getLang } from '@/i18n'
+import { getLang, type Lang } from '@/i18n'
+import { broadcastTextIn } from '@/engine/broadcasts'
 import { parseGifts } from '@/engine/gifts'
 import type { Gift } from '@/engine/types'
 import { useGame } from '@/store/game'
@@ -59,6 +60,16 @@ export interface MyMessage {
   gifts_claimed?: boolean
   /** A global message (docs/69, migration 0143): the developer wrote it to every player; it pops up on Home. */
   broadcast?: boolean
+  /** A global message's other languages (migration 0164): `{ fr: { title, body } }`, none required. */
+  broadcast_langs?: unknown
+}
+
+/** A global message in the player's language when it has one (docs/69), else as sent: its English. */
+export function localizeMessage(m: MyMessage, lang: Lang): MyMessage {
+  if (!m.broadcast || !m.broadcast_langs) return m
+  const english = { title: m.title, body: m.reply ?? '' }
+  const local = broadcastTextIn(english, m.broadcast_langs, lang)
+  return local === english ? m : { ...m, title: local.title, reply: local.body }
 }
 
 /** Answers the player hasn't seen yet, oldest first. */

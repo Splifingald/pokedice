@@ -10,6 +10,7 @@ import { giftsWait, parseGifts, WELCOME_BACK_TITLE, welcomeBackNote, type GiftsW
 import {
   FEEDBACK_MESSAGE_MAX,
   FEEDBACK_TITLE_MAX,
+  localizeMessage,
   sendFeedback,
   unopenedGifts,
   unseenReplies,
@@ -130,7 +131,7 @@ function History({ onClose }: { onClose: () => void }) {
  * (docs/58), INFO for its rules.
  */
 export function MessageItem({
-  m,
+  m: sent,
   wait,
   busy,
   onOpen,
@@ -141,6 +142,8 @@ export function MessageItem({
   onOpen: () => void
 }) {
   const { t } = useT()
+  // A global message in the player's language when it has one (docs/69); useT re-renders on a switch.
+  const m = localizeMessage(sent, getLang())
   const gifts = wait === 'off' ? [] : parseGifts(m.gifts)
   return (
     <li className="flex flex-col gap-1 border-b-2 border-edge/20 pb-3 last:border-b-0 last:pb-0">

@@ -9,8 +9,9 @@ import { useEffect } from 'react'
 import { hushGame } from '@/audio/hush'
 import { useLocation } from 'react-router-dom'
 import { giftsWait, parseGifts, WELCOME_BACK_TITLE, type GiftsWait } from '@/engine'
+import { getLang } from '@/i18n'
 import { useT } from '@/i18n/react'
-import { unopenedGifts, unseenReplies, useInbox, type MyMessage } from '@/lib/feedback'
+import { localizeMessage, unopenedGifts, unseenReplies, useInbox, type MyMessage } from '@/lib/feedback'
 import { hasVideo } from '@/lib/richText'
 import { isSupabaseConfigured } from '@/lib/supabase'
 import { LEAGUE_REWARD_TITLE } from '@/lib/versusLeague'
@@ -156,7 +157,7 @@ export function BroadcastPopup() {
  */
 export function ReplyModal({
   open,
-  shown,
+  shown: sent,
   wait,
   opens,
   onClose,
@@ -168,6 +169,9 @@ export function ReplyModal({
   onClose: () => void
 }) {
   const { t, tPlural } = useT()
+  // A global message in the player's language when the admin wrote one (docs/69), else its English. useT re-renders
+  // on a switch of language.
+  const shown = sent.map((m) => localizeMessage(m, getLang()))
   const name = useGame((s) => s.save?.player?.name?.trim() || null)
   const fromDev = shown.length > 0 && shown.every((m) => m.from_admin)
   const all = (title: string) => shown.length > 0 && shown.every((m) => m.title === title)

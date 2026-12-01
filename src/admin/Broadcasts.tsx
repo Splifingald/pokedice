@@ -3,7 +3,8 @@
 // video) and gifts if you like. The server writes each player's copy when their game asks (migration 0143,
 // broadcast_claim), and it pops up on Home. No switch: a message goes to every player it reaches as soon as it's sent
 // (the user's call, 2026-11-08). It can be stopped (no one new gets it) or deleted (every copy goes), and given an end
-// date (migration 0163): then it stops by itself.
+// date (migration 0163): then it stops by itself. Its title and words can come in other languages too (migration
+// 0164), any of them: a player whose language isn't there reads the English.
 import { useCallback, useEffect, useState } from 'react'
 import { PixelIcon } from '@/components/icons'
 import { PixelButton } from '@/components/PixelButton'
@@ -12,11 +13,16 @@ import {
   BROADCAST_BADGES_MAX,
   BROADCAST_BODY_MAX,
   BROADCAST_TITLE_MAX,
+  BROADCAST_LANGS,
   broadcastAudienceOk,
   broadcastEnded,
+  broadcastTextIn,
+  broadcastTranslationsOk,
   parseGifts,
+  type BroadcastTranslations,
   type Gift,
 } from '@/engine'
+import { LANG_LABELS, type Lang } from '@/i18n'
 import { getSupabase, isSupabaseConfigured } from '@/lib/supabase'
 import { pushToast, useGame } from '@/store/game'
 import { cx } from '@/theme/util'
@@ -76,6 +82,97 @@ function EndInput({ value, onChange }: { value: string | null; onChange: (iso: s
   )
 }
 
+type OtherLang = (typeof BROADCAST_LANGS)[number]
+
+/** The message's other languages: each one added has its own title and words; English stays the default. */
+function LangEditor({
+  value,
+  onChange,
+}: {
+  value: BroadcastTranslations
+  onChange: (t: BroadcastTranslations) => void
+}) {
+  const added = BROADCAST_LANGS.filter((l) => value[l])
+  const left = BROADCAST_LANGS.filter((l) => !value[l])
+  const set = (lang: OtherLang, patch: Partial<{ title: string; body: string }>) =>
+    onChange({ ...value, [lang]: { title: '', body: '', ...value[lang], ...patch } })
+  const drop = (lang: OtherLang) => {
+    const next = { ...value }
+    delete next[lang]
+    onChange(next)
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      {added.map((lang) => {
+        const t = value[lang]!
+        return (
+          <fieldset key={lang} lang={lang} className="flex flex-col gap-2 border-l-[4px] border-l-edge pl-3">
+            <div className="flex items-center gap-2">
+              <legend className="text-xl leading-none">{LANG_LABELS[lang]}</legend>
+              <span className="flex-1" />
+              <PixelButton size="sm" variant="danger" onClick={() => drop(lang)}>
+                Remove
+              </PixelButton>
+            </div>
+            <label className="flex flex-col gap-1 text-lg">
+              Title
+              <input
+                value={t.title}
+                onChange={(e) => set(lang, { title: e.target.value })}
+                maxLength={BROADCAST_TITLE_MAX}
+                className={inputCls}
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-lg">
+              Message
+              <textarea
+                value={t.body}
+                onChange={(e) => set(lang, { body: e.target.value })}
+                maxLength={BROADCAST_BODY_MAX}
+                rows={5}
+                className="copy w-full resize-y border-[3px] border-edge bg-panel p-2 text-lg leading-snug"
+              />
+            </label>
+            {(!t.title.trim() || !t.body.trim()) && (
+              <span className="text-base text-danger">Both the title and the message, or remove it.</span>
+            )}
+          </fieldset>
+        )
+      })}
+      {left.length > 0 && (
+        <label className="flex flex-wrap items-center gap-2 text-base">
+          {added.length ? 'Another language' : 'Other languages (English is the default)'}
+          <select
+            value=""
+            className={cx(inputCls, 'w-auto')}
+            onChange={(e) => {
+              const lang = e.target.value as OtherLang
+              if (lang) set(lang, {})
+            }}
+          >
+            <option value="">Add a language…</option>
+            {left.map((l) => (
+              <option key={l} value={l}>
+                {LANG_LABELS[l]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <span className="text-base text-muted">
+        A player reads their game’s language when you wrote it, else the English. Links and videos work the
+        same in each.
+      </span>
+    </div>
+  )
+}
+
+/** The translations as sent: each one's title and words trimmed. */
+const trimmed = (t: BroadcastTranslations): BroadcastTranslations =>
+  Object.fromEntries(
+    Object.entries(t).map(([l, v]) => [l, { title: v.title.trim(), body: v.body.trim() }]),
+  ) as BroadcastTranslations
+
 /** A message as the table holds it. */
 export interface BroadcastRow {
   id: number
@@ -88,6 +185,8 @@ export interface BroadcastRow {
   active: boolean
   /** When it stops by itself (0163); null = runs until stopped. */
   expires_at?: string | null
+  /** Its other languages (0164); English is title / body. */
+  translations?: BroadcastTranslations | null
 }
 
 interface Stats {
@@ -113,22 +212,30 @@ function Composer({ onSent }: { onSent: (row: BroadcastRow) => void }) {
   const [max, setMax] = useState<number | null>(null)
   const [gifts, setGifts] = useState<Gift[]>([])
   const [expiresAt, setExpiresAt] = useState<string | null>(null)
+  const [langs, setLangs] = useState<BroadcastTranslations>({})
+  const [previewLang, setPreviewLang] = useState<Lang>('en')
   const [giving, setGiving] = useState(false)
   const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   const audience = { minBadges: min, maxBadges: max }
   const rangeOk = broadcastAudienceOk(audience)
   const endOk = expiresAt == null || !broadcastEnded(expiresAt, Date.now())
-  const ready = !!title.trim() && !!body.trim() && rangeOk && endOk && !busy
+  const translations = trimmed(langs)
+  const langsOk = broadcastTranslationsOk(translations)
+  const langCount = Object.keys(translations).length
+  const ready = !!title.trim() && !!body.trim() && rangeOk && endOk && langsOk && !busy
+  const shownLang = previewLang === 'en' || langs[previewLang as OtherLang] ? previewLang : 'en'
+  const preview_ = broadcastTextIn({ title: title.trim(), body: body.trim() }, translations, shownLang)
 
   const send = async () => {
     if (!ready) return
     const who = audienceLabel(min, max).toLowerCase()
     const gift = gifts.length ? ` with ${gifts.length === 1 ? 'a gift' : `${gifts.length} gifts`}` : ''
     const until = expiresAt ? `, until ${when(expiresAt)} your time` : ''
+    const also = langCount ? ` (English + ${langCount} other language${langCount === 1 ? '' : 's'})` : ''
     if (
       !window.confirm(
-        `Send "${title.trim()}"${gift} to ${who === 'every player' ? 'every player' : `players with ${who}`}${until}?`,
+        `Send "${title.trim()}"${also}${gift} to ${who === 'every player' ? 'every player' : `players with ${who}`}${until}?`,
       )
     )
       return
@@ -146,6 +253,8 @@ function Composer({ onSent }: { onSent: (row: BroadcastRow) => void }) {
           gifts: gifts.length ? gifts : null,
           // Left out when empty, so a database without 0163 still takes a message with no end.
           ...(expiresAt ? { expires_at: expiresAt } : {}),
+          // The same for 0164: only sent when there is one.
+          ...(langCount ? { translations } : {}),
         })
         .select('*')
         .single()
@@ -157,6 +266,8 @@ function Composer({ onSent }: { onSent: (row: BroadcastRow) => void }) {
       setMax(null)
       setGifts([])
       setExpiresAt(null)
+      setLangs({})
+      setPreviewLang('en')
       setGiving(false)
       setPreview(false)
       pushToast('Global message sent: players get it as their game next asks', 'good')
@@ -170,7 +281,7 @@ function Composer({ onSent }: { onSent: (row: BroadcastRow) => void }) {
   return (
     <div className="flex flex-col gap-3">
       <label className="flex flex-col gap-1 text-lg">
-        Title — the pop-up’s
+        Title — the pop-up’s (English)
         <input
           value={title}
           onChange={(e) => setTitle(e.target.value)}
@@ -188,10 +299,11 @@ function Composer({ onSent }: { onSent: (row: BroadcastRow) => void }) {
           className="copy w-full resize-y border-[3px] border-edge bg-panel p-2 text-lg leading-snug"
         />
         <span className="text-base text-muted">
-          Addresses (https://… or www.…) become links. A YouTube address on a line of its own becomes the
-          video, played in the message. One language: the words are shown as you write them.
+          English, the default. Addresses (https://… or www.…) become links. A YouTube address on a line of
+          its own becomes the video, played in the message.
         </span>
       </label>
+      <LangEditor value={langs} onChange={setLangs} />
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex w-36 flex-col text-base">
           At least (badges)
@@ -237,9 +349,26 @@ function Composer({ onSent }: { onSent: (row: BroadcastRow) => void }) {
       )}
       {preview && body.trim() && (
         <div className="flex flex-col gap-1 bg-paper p-3 shadow-card">
-          <p className="text-base text-muted">How it reads in the game (the pop-up and My messages):</p>
-          <p className="break-words text-2xl leading-tight">{title.trim() || '(no title)'}</p>
-          <ReplyBox reply={body.trim()} at={new Date().toISOString()} fromDev />
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-base text-muted">How it reads in the game (the pop-up and My messages)</p>
+            {langCount > 0 && (
+              <select
+                value={shownLang}
+                className={cx(inputCls, 'w-auto')}
+                onChange={(e) => setPreviewLang(e.target.value as Lang)}
+              >
+                {(['en', ...BROADCAST_LANGS.filter((l) => langs[l])] as Lang[]).map((l) => (
+                  <option key={l} value={l}>
+                    {LANG_LABELS[l]}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
+          <div lang={shownLang} className="flex flex-col gap-1">
+            <p className="break-words text-2xl leading-tight">{preview_.title || '(no title)'}</p>
+            <ReplyBox reply={preview_.body} at={new Date().toISOString()} fromDev />
+          </div>
         </div>
       )}
       <div className="flex flex-wrap justify-end gap-2">
@@ -336,6 +465,10 @@ function BroadcastCard({
           : 'none sent yet'}
         {' · '}
         {b.expires_at ? `${ended ? 'ended' : 'ends'} ${when(b.expires_at)}` : 'no end date'}
+        {' · '}
+        {['English', ...BROADCAST_LANGS.filter((l) => b.translations?.[l]).map((l) => LANG_LABELS[l])].join(
+          ', ',
+        )}
       </p>
       <ReplyBox reply={b.body} at={null} fromDev />
       {gifts.length > 0 && (
