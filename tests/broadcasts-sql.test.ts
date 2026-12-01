@@ -2,14 +2,15 @@
 // each player gets their copy of every running message whose badge range takes their count, once; a signed-in player
 // is counted on their trainer card when the server has one; a stopped message reaches no one new; a guest's copies
 // follow them into their account; the copies are developer's messages whose gifts open once (0048); only the claim
-// writes one; the admin's numbers; and the engine's range rule (engine/broadcasts.ts) gives the same answers.
+// writes one; the admin's numbers; an end date (0163) stops it by itself; and the engine's rules (engine/broadcasts.ts)
+// give the same answers.
 // Supabase's own pieces (the auth schema, the anon / authenticated roles) are stood in for at the top, as in
 // welcome-back-sql.test.ts.
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { PGlite } from '@electric-sql/pglite'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { broadcastReaches } from '@/engine'
+import { broadcastEnded, broadcastReaches } from '@/engine'
 
 const MIG = path.join(__dirname, '..', 'supabase', 'migrations')
 const sql = (file: string) => readFileSync(path.join(MIG, file), 'utf8')
@@ -122,6 +123,8 @@ beforeAll(async () => {
   await db.exec(sql('0143_broadcasts.sql'))
   // Safe to run again.
   await db.exec(sql('0143_broadcasts.sql'))
+  await db.exec(sql('0163_broadcast_expiry.sql'))
+  await db.exec(sql('0163_broadcast_expiry.sql'))
   // The trainer cards' badges (0033's table, with 0039's realm), as much of it as the claim reads.
   await db.exec(`
     create table player_card_regions (user_id uuid, realm text not null default 'main', region text, badges text[] not null,
@@ -221,6 +224,39 @@ describe('who gets it', () => {
     expect(await titles(null, 'dev-early')).toEqual(['Soon stopped'])
     await as(U.admin, 'delete from broadcasts where id = $1', [id])
     expect(await titles(null, 'dev-early')).toEqual([])
+  })
+
+  it('an end date stops it by itself: no one new after it, the copies sent stay; none before it', async () => {
+    await as(U.admin, 'delete from broadcasts')
+    const soon = await post('Ends tomorrow')
+    await as(U.admin, `update broadcasts set expires_at = now() + interval '1 day' where id = $1`, [soon])
+    const over = await post('Ended')
+    expect(await claim(null, 'dev-end-early', 1)).toBe(2)
+    // Written two days ago, ended yesterday.
+    await as(
+      U.admin,
+      `update broadcasts set created_at = now() - interval '2 days', expires_at = now() - interval '1 day' where id = $1`,
+      [over],
+    )
+    expect(await claim(null, 'dev-end-late', 1)).toBe(1)
+    expect(await titles(null, 'dev-end-late')).toEqual(['Ends tomorrow'])
+    expect(await titles(null, 'dev-end-early')).toEqual(['Ended', 'Ends tomorrow'])
+    // The engine reads the same dates the same way.
+    const rows = await as<{ title: string; expires_at: Date }>(
+      U.admin,
+      'select title, expires_at from broadcasts order by id',
+    )
+    expect(rows.map((r) => broadcastEnded(r.expires_at.toISOString(), Date.now()))).toEqual([false, true])
+    expect(broadcastEnded(null, Date.now())).toBe(false)
+    expect(broadcastEnded('not a date', Date.now())).toBe(false)
+    // An end before the message was written is refused.
+    expect(
+      await fails(
+        U.admin,
+        `update broadcasts set expires_at = created_at - interval '1 minute' where id = $1`,
+        [soon],
+      ),
+    ).toContain('broadcasts_expires_after')
   })
 
   it('the admin’s form is held to its limits: the range, the words, no Heart Scales', async () => {

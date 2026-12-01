@@ -43,3 +43,12 @@ export const broadcastsAsk = (save: SaveData): boolean => !isExtreme(save)
 /** The badges the game tells the server: every region's, live and parked (the trainer card's count). */
 export const broadcastBadges = (save: SaveData, data: GameData): number =>
   Math.min(BROADCAST_BADGES_MAX, badgesHeld(save, data))
+
+/**
+ * A message with an end date stops by itself then (migration 0163): no one new gets it, the copies sent stay. Null
+ * runs until the admin stops it. An unreadable date counts as no end, as the server never holds one.
+ */
+export const broadcastEnded = (expiresAt: string | null, now: number): boolean => {
+  const end = expiresAt == null ? NaN : Date.parse(expiresAt)
+  return Number.isFinite(end) && now >= end
+}

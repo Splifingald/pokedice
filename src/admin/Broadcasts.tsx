@@ -2,7 +2,8 @@
 // (every region's together), with a title, words (addresses become links, a YouTube address alone on its line the
 // video) and gifts if you like. The server writes each player's copy when their game asks (migration 0143,
 // broadcast_claim), and it pops up on Home. No switch: a message goes to every player it reaches as soon as it's sent
-// (the user's call, 2026-11-08). It can be stopped (no one new gets it) or deleted (every copy goes).
+// (the user's call, 2026-11-08). It can be stopped (no one new gets it) or deleted (every copy goes), and given an end
+// date (migration 0163): then it stops by itself.
 import { useCallback, useEffect, useState } from 'react'
 import { PixelIcon } from '@/components/icons'
 import { PixelButton } from '@/components/PixelButton'
@@ -12,6 +13,7 @@ import {
   BROADCAST_BODY_MAX,
   BROADCAST_TITLE_MAX,
   broadcastAudienceOk,
+  broadcastEnded,
   parseGifts,
   type Gift,
 } from '@/engine'
@@ -36,6 +38,44 @@ const when = (iso: string) =>
     minute: '2-digit',
   })
 
+/** An ISO time as a datetime-local value, read as UTC ("2026-12-10T18:00"), and back: as Admin › Events. */
+const toInput = (iso: string | null) =>
+  iso && Number.isFinite(Date.parse(iso)) ? new Date(iso).toISOString().slice(0, 16) : ''
+const fromInput = (v: string) => {
+  const ms = Date.parse(`${v}:00Z`)
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null
+}
+
+/** The end date's field: UTC, empty for none, your own time under it. */
+function EndInput({ value, onChange }: { value: string | null; onChange: (iso: string | null) => void }) {
+  const past = value != null && broadcastEnded(value, Date.now())
+  return (
+    <label className="flex flex-col gap-1 text-base">
+      Ends (UTC) — empty: runs until you stop it
+      <span className="flex gap-2">
+        <input
+          type="datetime-local"
+          className={cx(inputCls, 'max-w-[16rem]')}
+          value={toInput(value)}
+          onChange={(e) => onChange(e.target.value ? fromInput(e.target.value) : null)}
+        />
+        {value && (
+          <PixelButton size="sm" onClick={() => onChange(null)}>
+            No end
+          </PixelButton>
+        )}
+      </span>
+      <span className={cx('text-base', past ? 'text-danger' : 'text-muted')}>
+        {value
+          ? past
+            ? 'That time has passed: it would reach no one.'
+            : `${when(value)} your time. From then no one new gets it; the copies sent stay.`
+          : 'No end date.'}
+      </span>
+    </label>
+  )
+}
+
 /** A message as the table holds it. */
 export interface BroadcastRow {
   id: number
@@ -46,6 +86,8 @@ export interface BroadcastRow {
   max_badges: number | null
   gifts: Gift[] | null
   active: boolean
+  /** When it stops by itself (0163); null = runs until stopped. */
+  expires_at?: string | null
 }
 
 interface Stats {
@@ -70,20 +112,23 @@ function Composer({ onSent }: { onSent: (row: BroadcastRow) => void }) {
   const [min, setMin] = useState<number>(0)
   const [max, setMax] = useState<number | null>(null)
   const [gifts, setGifts] = useState<Gift[]>([])
+  const [expiresAt, setExpiresAt] = useState<string | null>(null)
   const [giving, setGiving] = useState(false)
   const [preview, setPreview] = useState(false)
   const [busy, setBusy] = useState(false)
   const audience = { minBadges: min, maxBadges: max }
   const rangeOk = broadcastAudienceOk(audience)
-  const ready = !!title.trim() && !!body.trim() && rangeOk && !busy
+  const endOk = expiresAt == null || !broadcastEnded(expiresAt, Date.now())
+  const ready = !!title.trim() && !!body.trim() && rangeOk && endOk && !busy
 
   const send = async () => {
     if (!ready) return
     const who = audienceLabel(min, max).toLowerCase()
     const gift = gifts.length ? ` with ${gifts.length === 1 ? 'a gift' : `${gifts.length} gifts`}` : ''
+    const until = expiresAt ? `, until ${when(expiresAt)} your time` : ''
     if (
       !window.confirm(
-        `Send "${title.trim()}"${gift} to ${who === 'every player' ? 'every player' : `players with ${who}`}?`,
+        `Send "${title.trim()}"${gift} to ${who === 'every player' ? 'every player' : `players with ${who}`}${until}?`,
       )
     )
       return
@@ -99,6 +144,8 @@ function Composer({ onSent }: { onSent: (row: BroadcastRow) => void }) {
           min_badges: min,
           max_badges: max,
           gifts: gifts.length ? gifts : null,
+          // Left out when empty, so a database without 0163 still takes a message with no end.
+          ...(expiresAt ? { expires_at: expiresAt } : {}),
         })
         .select('*')
         .single()
@@ -109,6 +156,7 @@ function Composer({ onSent }: { onSent: (row: BroadcastRow) => void }) {
       setMin(0)
       setMax(null)
       setGifts([])
+      setExpiresAt(null)
       setGiving(false)
       setPreview(false)
       pushToast('Global message sent: players get it as their game next asks', 'good')
@@ -174,6 +222,7 @@ function Composer({ onSent }: { onSent: (row: BroadcastRow) => void }) {
             : '“At most” can’t be under “at least”.'}
         </span>
       </div>
+      <EndInput value={expiresAt} onChange={setExpiresAt} />
       {giving ? (
         <GiftEditor
           data={data}
@@ -219,7 +268,11 @@ function BroadcastCard({
 }) {
   const data = useGame((s) => s.data)
   const [busy, setBusy] = useState(false)
+  const [editingEnd, setEditingEnd] = useState(false)
+  const [end, setEnd] = useState<string | null>(b.expires_at ?? null)
   const gifts = parseGifts(b.gifts)
+  const ended = broadcastEnded(b.expires_at ?? null, Date.now())
+  const state = !b.active ? 'STOPPED' : ended ? 'ENDED' : 'RUNNING'
   const run = async (fn: () => Promise<void>) => {
     setBusy(true)
     try {
@@ -236,6 +289,14 @@ function BroadcastCard({
       if (error) throw error
       onChange({ ...b, active: !b.active })
     })
+  const saveEnd = () =>
+    run(async () => {
+      if (end != null && broadcastEnded(end, Date.now())) throw new Error('That time has passed.')
+      const { error } = await (await client()).from('broadcasts').update({ expires_at: end }).eq('id', b.id)
+      if (error) throw error
+      onChange({ ...b, expires_at: end })
+      setEditingEnd(false)
+    })
   const remove = () =>
     run(async () => {
       const copies = stats?.sent
@@ -247,13 +308,21 @@ function BroadcastCard({
       onDelete()
     })
   return (
-    <li className={cx('pixel-panel flex flex-col gap-2 p-3', b.active && 'border-l-[6px] border-l-gold')}>
+    <li
+      className={cx(
+        'pixel-panel flex flex-col gap-2 p-3',
+        state === 'RUNNING' && 'border-l-[6px] border-l-gold',
+      )}
+    >
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h3 className="min-w-0 break-words text-2xl leading-none">
           <span
-            className={cx('mr-2 px-1 text-base text-ink shadow-ring-line', b.active ? 'bg-gold' : 'bg-well')}
+            className={cx(
+              'mr-2 px-1 text-base text-ink shadow-ring-line',
+              state === 'RUNNING' ? 'bg-gold' : 'bg-well',
+            )}
           >
-            {b.active ? 'RUNNING' : 'STOPPED'}
+            {state}
           </span>
           {b.title}
         </h3>
@@ -265,6 +334,8 @@ function BroadcastCard({
         {stats
           ? `${stats.sent} sent · ${stats.seen} seen${gifts.length ? ` · ${stats.opened} gifts opened` : ''}`
           : 'none sent yet'}
+        {' · '}
+        {b.expires_at ? `${ended ? 'ended' : 'ends'} ${when(b.expires_at)}` : 'no end date'}
       </p>
       <ReplyBox reply={b.body} at={null} fromDev />
       {gifts.length > 0 && (
@@ -276,7 +347,31 @@ function BroadcastCard({
           <GiftList data={data} gifts={gifts} />
         </div>
       )}
+      {editingEnd && (
+        <div className="flex flex-col gap-2 bg-paper p-2 shadow-card">
+          <EndInput value={end} onChange={setEnd} />
+          <div className="flex justify-end gap-2">
+            <PixelButton
+              size="sm"
+              onClick={() => {
+                setEnd(b.expires_at ?? null)
+                setEditingEnd(false)
+              }}
+            >
+              Cancel
+            </PixelButton>
+            <PixelButton size="sm" variant="primary" disabled={busy} onClick={() => void saveEnd()}>
+              Save the end date
+            </PixelButton>
+          </div>
+        </div>
+      )}
       <div className="flex flex-wrap justify-end gap-2">
+        {!editingEnd && (
+          <PixelButton size="sm" disabled={busy} onClick={() => setEditingEnd(true)}>
+            {b.expires_at ? 'Change the end date' : 'Set an end date'}
+          </PixelButton>
+        )}
         <PixelButton size="sm" disabled={busy} onClick={() => void toggle()}>
           {b.active ? 'Stop (no one new gets it)' : 'Resume'}
         </PixelButton>
@@ -343,8 +438,8 @@ export function BroadcastsPanel() {
       <p className="text-base leading-snug text-muted">
         One message for every player, or for those with so many badges (every region’s together). Each player
         who qualifies gets their copy the next time their game asks (on load, on the way to Home, at most
-        every 10 minutes), and it pops up on Home. No switch: a message goes out as soon as you send it. Gifts
-        need the Gifts switch above.
+        every 10 minutes), and it pops up on Home. No switch: a message goes out as soon as you send it. With
+        an end date it stops by itself then (no one new gets it). Gifts need the Gifts switch above.
       </p>
       {writing && (
         <Composer
