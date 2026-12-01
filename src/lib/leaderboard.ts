@@ -7,7 +7,7 @@
 import { linearAreas } from '@/engine/data'
 import { eventOn } from '@/engine/events'
 import { leagueArea, rebattleRegions, rebattleTiers } from '@/engine/rebattle'
-import { regionSpecies } from '@/engine/regions'
+import { isWorldRegion, regionSpecies } from '@/engine/regions'
 import type { GameData, RegionId } from '@/engine/types'
 import { avatarOf } from './avatars'
 import { getSupabase } from './supabase'
@@ -52,10 +52,13 @@ export interface RankedRow extends LeaderboardRow {
 
 /**
  * How many Elite Rebattle tiers the Progression board counts in this region: all of them while the rebattle is on for
- * the viewer and the region has one, else none (a board can't wait on tiers nobody can fight).
+ * the viewer and the region has one, else none (a board can't wait on tiers nobody can fight). A small world's board
+ * ends at its League as before (docs/64 §4.8): its rebattle is a bonus for its last days, not a step of the race.
  */
 export function rebattleOnBoard(data: GameData, region: RegionId): number {
-  return eventOn(data, 'rebattle') && rebattleRegions(data).includes(region) ? rebattleTiers(data).length : 0
+  return eventOn(data, 'rebattle') && !isWorldRegion(data, region) && rebattleRegions(data).includes(region)
+    ? rebattleTiers(data).length
+    : 0
 }
 
 /** The row's Elite Rebattle tiers cleared, as far as the board counts them. */

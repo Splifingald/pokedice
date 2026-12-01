@@ -15,7 +15,10 @@ import {
   type Face,
   type ItemDef,
   type ItemEffect,
+  type PowerKind,
   type TrainerMon,
+  gmaxFormsOf,
+  megaFormsOf,
 } from '@/engine'
 import { Die } from '@/components/Die'
 import { Modal } from '@/components/Modal'
@@ -71,10 +74,25 @@ function TeamEditor({ id, onClose }: { id: string; onClose: () => void }) {
               <input
                 type="checkbox"
                 checked={!!m.shiny}
-                onChange={(e) => set(team.map((x, j) => (j === i ? { dex: x.dex, level: x.level, ...(e.target.checked && { shiny: true }) } : x)))}
+                onChange={(e) => set(team.map((x, j) => (j === i ? { dex: x.dex, level: x.level, ...(x.power && { power: x.power }), ...(e.target.checked && { shiny: true }) } : x)))}
               />
               shiny
             </label>
+            {/* Its own power (docs/64 §4.8): used whatever the region or the player's unlocks. Only the ones its species has. */}
+            <select
+              className="border-2 border-edge bg-panel px-1 py-1"
+              title="Its own power in battle: used whatever the region, its place in the team or the player's unlocks"
+              value={m.power ?? ''}
+              onChange={(e) => {
+                const power = e.target.value as PowerKind | ''
+                set(team.map((x, j) => (j === i ? { dex: x.dex, level: x.level, ...(x.shiny && { shiny: true }), ...(power && { power }) } : x)))
+              }}
+            >
+              <option value="">no power</option>
+              {(megaFormsOf(data, m.dex).length > 0 || m.power === 'mega') && <option value="mega">Mega</option>}
+              {(gmaxFormsOf(data, m.dex).length > 0 || m.power === 'gmax') && <option value="gmax">Gigantamax</option>}
+              <option value="z">Z-Move</option>
+            </select>
             <button type="button" disabled={team.length <= 1} onClick={() => set(team.filter((_, j) => j !== i))}>
               ✕
             </button>

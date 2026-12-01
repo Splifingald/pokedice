@@ -7,6 +7,7 @@
 // The server decides (migration 0143, broadcast_claim): it writes the player's copy of every message running that
 // their badges reach, once. These are the same rules in the game's terms: the badge range, the limits the
 // admin's form keeps to, and the tests that hold the engine and the SQL together.
+import { LANGS, type Lang } from '@/i18n/langs'
 import { isExtreme } from './extreme'
 import { badgesHeld } from './liveEvents'
 import type { GameData, SaveData } from './types'
@@ -43,3 +44,59 @@ export const broadcastsAsk = (save: SaveData): boolean => !isExtreme(save)
 /** The badges the game tells the server: every region's, live and parked (the trainer card's count). */
 export const broadcastBadges = (save: SaveData, data: GameData): number =>
   Math.min(BROADCAST_BADGES_MAX, badgesHeld(save, data))
+
+/**
+ * A message with an end date stops by itself then (migration 0163): no one new gets it, the copies sent stay. Null
+ * runs until the admin stops it. An unreadable date counts as no end, as the server never holds one.
+ */
+export const broadcastEnded = (expiresAt: string | null, now: number): boolean => {
+  const end = expiresAt == null ? NaN : Date.parse(expiresAt)
+  return Number.isFinite(end) && now >= end
+}
+
+/** One language's version of a message: its own title and words (both, held to English's limits). */
+export interface BroadcastText {
+  title: string
+  body: string
+}
+
+/** A message's other languages (migration 0164): any of them, none required. English is the message's own. */
+export type BroadcastTranslations = Partial<Record<Exclude<Lang, 'en'>, BroadcastText>>
+
+/** Every language a message can add to its English. */
+export const BROADCAST_LANGS = LANGS.filter((l): l is Exclude<Lang, 'en'> => l !== 'en')
+
+const textOk = (t: unknown): t is BroadcastText => {
+  if (!t || typeof t !== 'object') return false
+  const { title, body } = t as Record<string, unknown>
+  return (
+    typeof title === 'string' &&
+    typeof body === 'string' &&
+    title.trim().length >= 1 &&
+    title.trim().length <= BROADCAST_TITLE_MAX &&
+    body.trim().length >= 1 &&
+    body.trim().length <= BROADCAST_BODY_MAX
+  )
+}
+
+/** The translations are ones the server takes: known languages only, each with a title and words in bounds. */
+export const broadcastTranslationsOk = (t: unknown): boolean =>
+  !!t &&
+  typeof t === 'object' &&
+  !Array.isArray(t) &&
+  Object.entries(t).every(
+    ([lang, v]) =>
+      (BROADCAST_LANGS as readonly string[]).includes(lang) &&
+      textOk(v) &&
+      Object.keys(v).every((k) => k === 'title' || k === 'body'),
+  )
+
+/**
+ * The title and words a player reads in their language: its translation when the message has one, else the English.
+ * Anything malformed in what the server sent reads as English.
+ */
+export const broadcastTextIn = (english: BroadcastText, translations: unknown, lang: Lang): BroadcastText => {
+  if (lang === 'en' || !translations || typeof translations !== 'object') return english
+  const t = (translations as Record<string, unknown>)[lang]
+  return textOk(t) ? { title: t.title, body: t.body } : english
+}

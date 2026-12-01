@@ -22,7 +22,7 @@ import {
   PUSH_GAP_MS,
   pushCloudSave,
   pushesSettled,
-  pushGapLeft,
+  autoPushLeft,
   pushKey,
   sameSave,
   SaveConflictError,
@@ -31,6 +31,7 @@ import {
   writtenSincePlayedAt,
 } from '@/save/cloud'
 import {
+  DEFAULT_CONFIG,
   keepGemsHeld,
   keepGeneralBought,
   keepLooksEarned,
@@ -85,8 +86,11 @@ function settleSync(on: boolean) {
 /** pushKey of the save the cloud holds, as far as this device knows; null when it doesn't. A push of the same is skipped. */
 let cloudKey: string | null = null
 
-/** After a successful sync, SYNC ONLINE can't be pressed again for this long. */
-export const SYNC_COOLDOWN_MS = 5 * 60_000
+/**
+ * After a successful sync, SYNC ONLINE can't be pressed again for this long. 15 minutes since automatic uploads went to
+ * once a day (2026-11-29): the button is how a player moving to another device sends their save now.
+ */
+export const SYNC_COOLDOWN_MS = 15 * 60_000
 
 /**
  * What SYNC ONLINE shows: when this device and the cloud last matched, and whether a sync is running; `settled`: the
@@ -101,8 +105,9 @@ const markSynced = () => useCloudSync.setState({ lastAt: Date.now() })
 /** The last push or sync attempt, failed or not: the next automatic push counts from here. */
 let lastTry = 0
 
-/** cloudSyncMinutes (admin → Config), in ms. */
-const syncEveryMs = () => Math.max(1, Number(useGame.getState().data.config.cloudSyncMinutes) || 15) * 60_000
+/** cloudSyncMinutes (admin → Config), in ms: how often this device uploads on its own (once a day by default). */
+const syncEveryMs = () =>
+  Math.max(1, Number(useGame.getState().data.config.cloudSyncMinutes) || DEFAULT_CONFIG.cloudSyncMinutes) * 60_000
 
 const resetRun = () => useGame.setState({ run: initialRun(), battle: null })
 const inFight = () => {
@@ -219,7 +224,7 @@ async function pushOrWait(client: SupabaseClient, userId: string, save: SaveData
  *
  * The copy's stamp is read first, and the save is downloaded only when something else wrote it (another device, the
  * admin) since this device last matched it. Otherwise the cloud holds what this device already has, or had before
- * playing on, and what changed since goes up — automatically at most once per PUSH_GAP_MS, reloads included. A page
+ * playing on, and what changed since goes up — automatically at most once per cloudSyncMinutes, reloads included. A page
  * reloaded every few seconds used to download the whole save and upload it again on every load.
  */
 export async function reconcile(client: SupabaseClient, id: string, manual = false): Promise<'loaded' | 'pushed' | 'same'> {
@@ -237,7 +242,8 @@ export async function reconcile(client: SupabaseClient, id: string, manual = fal
     // The save as it is now, not as it was before the wait: a purchase made meanwhile goes up too.
     const local = useGame.getState().save ?? before
     if (pushKey(local) !== known.key) {
-      const wait = manual ? 0 : pushGapLeft(known, id)
+      // A load doesn't upload on its own before cloudSyncMinutes after this device's last upload.
+      const wait = manual ? 0 : autoPushLeft(known, id, syncEveryMs())
       if (wait) schedulePush(() => pushLatest(client, id), wait)
       else await pushOrWait(client, id, local)
     }
@@ -395,10 +401,10 @@ export async function initAuth() {
     const { auth } = useGame.getState()
     if (!save || !pushAllowed || auth.status !== 'signed_in' || !auth.userId) return
     const userId = auth.userId
-    // At most once per cloudSyncMinutes, counted from the last sync or attempt, and never within PUSH_GAP_MS of this
-    // device's last upload.
+    // At most once per cloudSyncMinutes, counted from the last sync or attempt and from this device's last upload
+    // (reloads included).
     const since = Math.max(useCloudSync.getState().lastAt ?? 0, lastTry)
-    const gap = pushGapLeft(readCloudMark(realmOf(save)), userId)
+    const gap = autoPushLeft(readCloudMark(realmOf(save)), userId, syncEveryMs())
     schedulePush(() => pushLatest(client, userId), Math.max(0, since + syncEveryMs() - Date.now(), gap))
   })
   client.auth.onAuthStateChange((_event, session) => {
@@ -856,8 +862,9 @@ export function adoptStoredSave(raw?: string | null): boolean {
  * automatic sync (cloudSyncMinutes after the last one), and the push tried as the page closed went through supabase-js,
  * which reads its session asynchronously first, so it never left a closing page. A game added to the home screen keeps
  * a save of its own, apart from the browser's (iPhone), so what it played stayed there and the browser opened on the
- * older cloud copy (2026-10-23). Phones hide the page all the time: at most once per PUSH_GAP_MS, and only when the save
- * changed, as for automatic uploads. A save too big for a request that outlives the page goes the usual way, which
+ * older cloud copy (2026-10-23). Phones hide the page all the time: only when the save changed, and since 2026-11-29 no
+ * more often than automatic uploads (cloudSyncMinutes, once a day; docs/66 §6): moving to another device, SYNC ONLINE
+ * sends it. A save too big for a request that outlives the page goes the usual way, which
  * still gets through when the page is only hidden.
  */
 export function uploadOnLeave() {
@@ -867,7 +874,7 @@ export function uploadOnLeave() {
   const realm = realmOf(save)
   const mark = readCloudMark(realm)
   const key = pushKey(save)
-  if (key === cloudKey || (mark?.user === user && key === mark.key) || pushGapLeft(mark, user) > 0) return
+  if (key === cloudKey || (mark?.user === user && key === mark.key) || autoPushLeft(mark, user, syncEveryMs()) > 0) return
   if (accessToken && sendSaveOnLeave(user, accessToken, save, knownAt(user, realm))) {
     cancelPush()
     lastTry = Date.now()

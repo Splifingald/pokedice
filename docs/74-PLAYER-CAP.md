@@ -15,10 +15,13 @@ skip the line.
 - At start, before anything else reaches the server, the game asks for a place (`ccu_join`). Until the answer comes,
   the loading Poké Ball (at most 6 s; past that the game starts and a late "full" still counts).
 - **In**: the game, as before. **Full**: the **Waiting line** page instead of the game:
+  - first, "**Server load is too high**" in a red-tinted note, a warning icon beside it (the user's call, 2026-11-29);
   - "Too many players currently on the game for the server capacity, please try again later." (the exact words, in
     all ten languages), then "**You are #N in line**" (a live region), kept up to date every 15 s;
   - "You'll get in by yourself when it's your turn: keep this tab open.";
   - signed out: "On the whitelist? Sign in to get in now." with CONNECT (Google);
+  - **SUPPORT ME** (white, a heart) near its foot, opening the Support me pop-up (docs/15 §17), when the admin has
+    Support me on with a Ko-fi link (the build's content says so: nothing else has loaded yet); then
   - **INFO** at its foot: the rules (§20), three rows with the live numbers: room for N players at once (first come,
     first served), keep this tab open (a closed tab gives its spot away after a minute), no input for N minutes (Idle
     mode counts too; if players are waiting, the spot goes to them). Also in How to play → Game features while the

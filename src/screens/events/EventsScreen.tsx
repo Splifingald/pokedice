@@ -91,8 +91,8 @@ export function EventsScreen() {
   const data = useGame((s) => s.data)
   const raidRun = useRaidRun((s) => s.run)
   const { t } = useT()
-  // Inside a small world no event reaches (docs/21): the page says to leave first.
-  if (isEventId(id) && save && inWorld(save, data) && eventOn(data, id))
+  // Inside a small world no event reaches (docs/21): the page says to leave first. Its own rebattle does (docs/64 §4.8).
+  if (isEventId(id) && save && inWorld(save, data) && eventOn(data, id) && !eventUnlocked(id, save, data))
     return <WorldAwayPage title={t(`ui.events.${id}.name`)} kind="events" />
   // A closed or unknown event goes back Home (a stale link, an event switched off in Admin).
   if (!isEventId(id) || !save || !eventUnlocked(id, save, data)) return <Navigate to="/home" replace />

@@ -217,7 +217,7 @@ function TrainerFit({ src }: { src: string | null }) {
 }
 
 /** The Elite Rebattle: the next trainer to beat in the League's hall, the tier's medal and where the gauntlet stands. */
-function RebattleCard() {
+export function RebattleCard() {
   const { t } = useT()
   const navigate = useNavigate()
   const save = useGame((s) => s.save)

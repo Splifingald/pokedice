@@ -660,8 +660,18 @@ export interface PortalRunMode {
    * The area's raid once the run is won: its level, the foe's dice level, its HP bars and the teams' level cap.
    * `barTypes`: the type the raid Pokémon takes at the start of each bar (the Hall of Origin's Arceus changing its Plate:
    * Normal → Ice → Steel → Dragon), through its type forms; absent or short, it keeps the type it has.
+   * `dailyRules`: it plays by its Pokémon's daily raid's own rules (docs/40: Arceus's type changes, its telegraphed
+   * spread attack, its last bar, its bars and their HP) at this level, dice level and team cap; `barTypes` is ignored
+   * then. The Hall of Origin's Arceus, the user's call of 2026-11-29.
    */
-  raid: { level: number; upgradeLevel: number; bars: number; teamCap: number; barTypes?: PokeType[] }
+  raid: {
+    level: number
+    upgradeLevel: number
+    bars: number
+    teamCap: number
+    barTypes?: PokeType[]
+    dailyRules?: boolean
+  }
 }
 
 /** One boon a distortion offers (docs/28), as drawn: who and what it names is fixed when it's offered. */
@@ -794,6 +804,11 @@ export interface TrainerMon {
   shiny?: boolean
   /** Dealt with its family's hidden talent for this fight (docs/51): never set in the data. */
   talent?: boolean
+  /**
+   * The power this Pokémon uses, the content's choice (Snowglobe Valley's Elite Rebattle, docs/64 §4.8): it Mega
+   * Evolves, Gigantamaxes or opens with its Z-Move whatever its place in the team, the region or the player's unlocks.
+   */
+  power?: PowerKind
 }
 
 export type TrainerRole = 'trainer' | 'leader' | 'elite' | 'champion'
@@ -1536,6 +1551,11 @@ export interface GameConfig {
    * last form brings a shiny Rotom at `prizeLevel`. Migration 0153 inserts the same row; the server reads `access`.
    */
   rotomRoom: { access: EventAccess; prizeLevel: number }
+  /**
+   * The Elite Rebattle inside a small world (docs/64 §4.8): its League again in four tiers, once won, for a world with
+   * a lineup. Migration 0160 inserts the same row; the server reads `access` (world_rebattle_open).
+   */
+  worldRebattle: { access: EventAccess }
   /**
    * The player cap (docs/74): how many players the game takes at once, the rest waiting in line. Migration 0157 inserts
    * the same row and the server alone applies it (ccu_join); the game reads it only for the rules' numbers. The admin

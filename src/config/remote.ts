@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { BundleRaw } from '@/engine/types'
 import { getSupabase } from '@/lib/supabase'
-import { readCachedContent, writeCachedContent } from './contentCache'
+import { readCachedRows, writeCachedRows } from './contentCache'
 import { isPlayableBundle, rowsToBundle, TABLES, type Row, type TableRows } from './mapping'
 
 export async function fetchTable(client: SupabaseClient, table: string): Promise<Row[]> {
@@ -28,6 +28,15 @@ export async function fetchAllRows(client: SupabaseClient): Promise<TableRows> {
   return Object.fromEntries(entries) as TableRows
 }
 
+/** The content this build makes of rows kept by another one; null if it can't (then they are downloaded again). */
+function safeBundle(rows: TableRows): BundleRaw | null {
+  try {
+    return rowsToBundle(rows)
+  } catch {
+    return null
+  }
+}
+
 /**
  * Background content check. Returns the remote bundle only when its configVersion differs from the one in memory
  * and it looks playable; any failure (offline, tables missing, RLS) quietly returns null.
@@ -50,12 +59,15 @@ export async function checkContentVersion(currentVersion: number): Promise<{ bun
     const remoteVersion = Number((data as { value: unknown }).value)
     if (!Number.isFinite(remoteVersion)) return null
     if (remoteVersion === currentVersion) return { bundle: null }
-    // Downloaded on an earlier visit: no need to read every table again.
-    const cached = await readCachedContent(remoteVersion)
-    if (cached && isPlayableBundle(cached)) return { bundle: cached }
-    const bundle = rowsToBundle(await fetchAllRows(client))
+    // Downloaded on an earlier visit, by this build or another: no need to read every table again. This build reads
+    // the rows its own way (contentCache.ts).
+    const cached = await readCachedRows(remoteVersion)
+    const fromCache = cached ? safeBundle(cached) : null
+    if (fromCache && isPlayableBundle(fromCache)) return { bundle: fromCache }
+    const rows = await fetchAllRows(client)
+    const bundle = rowsToBundle(rows)
     if (!isPlayableBundle(bundle)) return null
-    void writeCachedContent(remoteVersion, bundle)
+    void writeCachedRows(remoteVersion, rows)
     return { bundle }
   } catch (err) {
     console.info('[content] staying on the bundled content:', err)

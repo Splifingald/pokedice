@@ -3,7 +3,7 @@
 // 2026-10-11 a few players reloading every few seconds downloaded and uploaded their whole save on every load.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { newSave, type SaveData } from '@/engine'
+import { DEFAULT_CONFIG, newSave, type SaveData } from '@/engine'
 import {
   cancelPush,
   cloudSaveAt,
@@ -11,6 +11,7 @@ import {
   PUSH_GAP_MS,
   pushCloudSave,
   pushGapLeft,
+  autoPushLeft,
   pushKey,
   SaveConflictError,
 } from '@/save/cloud'
@@ -113,6 +114,8 @@ function fakeCloud(rows: Row[] = [], refuse = 0) {
 
 const USER = 'ash'
 const T0 = Date.UTC(2026, 9, 11, 13, 0)
+/** Automatic uploads: once a day since 2026-11-29 (docs/66 §6). */
+const EVERY = DEFAULT_CONFIG.cloudSyncMinutes * 60_000
 const base = newSave(4, data, T0 - 60_000, newId)
 const row = (save: SaveData, user = USER): Row => ({
   user_id: user,
@@ -167,7 +170,7 @@ describe('loading the game with a save already in the cloud', () => {
     expect(readCloudMark()).toMatchObject({ at: useGame.getState().save!.updatedAt, pushedAt: T0 })
   })
 
-  it('reloading every few seconds uploads once per PUSH_GAP_MS, and what waits goes up after the gap', async () => {
+  it('reloading every few seconds uploads once per cloudSyncMinutes (a day), and what waits goes up after it', async () => {
     const cloud = fakeCloud([row(base)])
     useGame.setState({ save: base })
     await reconcile(cloud.client, USER)
@@ -180,22 +183,22 @@ describe('loading the game with a save already in the cloud', () => {
     expect(cloud.uploads).toHaveLength(1)
     expect(cloud.downloads()).toBe(1)
     // The page stays open: the save waiting since the last load goes up once the gap is over.
-    await vi.advanceTimersByTimeAsync(PUSH_GAP_MS)
+    await vi.advanceTimersByTimeAsync(EVERY)
     expect(cloud.uploads).toHaveLength(2)
     expect(cloud.rows[0]!.data).toEqual(useGame.getState().save)
   })
 
-  it('a reload after the gap uploads what the page closed on', async () => {
+  it('a reload a day later uploads what the page closed on', async () => {
     const cloud = fakeCloud([row(base)])
     useGame.setState({ save: base })
     await reconcile(cloud.client, USER)
     playOn()
     await reconcile(cloud.client, USER) // uploads
     playOn()
-    await reconcile(cloud.client, USER) // within the gap: waits
+    await reconcile(cloud.client, USER) // within the day: waits
     cancelPush() // the page closed before the gap was over
     expect(cloud.uploads).toHaveLength(1)
-    vi.setSystemTime(T0 + PUSH_GAP_MS)
+    vi.setSystemTime(T0 + EVERY)
     playOn()
     await reconcile(cloud.client, USER)
     expect(cloud.uploads).toHaveLength(2)
@@ -341,13 +344,13 @@ describe('a device left open on an old save (2026-10-22)', () => {
     playOn()
     await reconcile(cloud.client, USER) // uploads
     playOn()
-    await reconcile(cloud.client, USER) // within the gap: waits
+    await reconcile(cloud.client, USER) // within the day: waits
     // Meanwhile the phone plays on much further, and uploads.
     const phone = played(played(played(base, 2), 3), 4)
     cloud.rows[0] = row({ ...phone, pokedex: [...phone.pokedex, 200, 201, 202] })
     // This page's save is stamped later (an automatic change, the offline pay): it used to go up over the phone's.
     useGame.setState({ save: { ...useGame.getState().save!, updatedAt: Date.now() } })
-    await vi.advanceTimersByTimeAsync(PUSH_GAP_MS)
+    await vi.advanceTimersByTimeAsync(EVERY)
     expect(cloud.uploads).toHaveLength(1)
     expect(useGame.getState().save!.pokedex).toContain(202)
     expect((cloud.rows[0]!.data as SaveData).pokedex).toContain(202)
@@ -361,12 +364,12 @@ describe('a device left open on an old save (2026-10-22)', () => {
     playOn()
     await reconcile(cloud.client, USER)
     playOn()
-    await reconcile(cloud.client, USER) // within the gap: waits
+    await reconcile(cloud.client, USER) // within the day: waits
     const phone = played(played(played(base, 2), 3), 4)
     cloud.rows[0] = row(phone)
     const run = useGame.getState().run
     useGame.setState({ run: { ...run, phase: 'battle' } })
-    await vi.advanceTimersByTimeAsync(PUSH_GAP_MS)
+    await vi.advanceTimersByTimeAsync(EVERY)
     const tried = cloud.updates()
     await vi.advanceTimersByTimeAsync(5 * 60_000)
     expect(cloud.updates()).toBe(tried)
@@ -385,9 +388,9 @@ describe('a device left open on an old save (2026-10-22)', () => {
     await reconcile(cloud.client, USER)
     playOn(2)
     playOn(3)
-    await reconcile(cloud.client, USER) // within the gap: waits
+    await reconcile(cloud.client, USER) // within the day: waits
     cloud.rows[0] = row({ ...base, gold: base.gold + 50, updatedAt: base.updatedAt + 90_000 })
-    await vi.advanceTimersByTimeAsync(PUSH_GAP_MS)
+    await vi.advanceTimersByTimeAsync(EVERY)
     expect(cloud.uploads).toHaveLength(2)
     expect((cloud.rows[0]!.data as SaveData).pokedex).toEqual(useGame.getState().save!.pokedex)
     expect(useGame.getState().save!.updatedAt).toBeGreaterThan(base.updatedAt + 90_000)
@@ -538,6 +541,19 @@ describe('the mark kept on the device', () => {
 
   it('never waits longer than the gap, whatever the clock did', () => {
     expect(pushGapLeft({ ...mark, pushedAt: T0 + 86_400_000 }, USER, T0)).toBe(PUSH_GAP_MS)
+  })
+
+  it('uploads on its own once per cloudSyncMinutes after the last upload, for the same player only', () => {
+    const day = 86_400_000
+    expect(autoPushLeft(mark, USER, day, T0)).toBe(day)
+    expect(autoPushLeft(mark, USER, day, T0 + day - 1)).toBe(1)
+    expect(autoPushLeft(mark, USER, day, T0 + day)).toBe(0)
+    expect(autoPushLeft(mark, 'misty', day, T0)).toBe(0)
+    expect(autoPushLeft(null, USER, day, T0)).toBe(0)
+    // Shorter than the gap: the gap still holds.
+    expect(autoPushLeft(mark, USER, 60_000, T0)).toBe(PUSH_GAP_MS)
+    // A stamp ahead of the clock waits one interval at most.
+    expect(autoPushLeft({ ...mark, pushedAt: T0 + 10 * day }, USER, day, T0)).toBe(day)
   })
 
   it('trusts the cloud copy only for the same player and stamp', () => {

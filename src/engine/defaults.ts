@@ -46,7 +46,8 @@ export const DEFAULT_CONFIG: GameConfig = {
   shinyChance: 0.01,
   // A fossil revives shiny 1 in 10 (the user's call, 2026-10-30), whatever the Shiny Charm does to the wild odds.
   fossilShinyChance: 0.1,
-  cloudSyncMinutes: 15,
+  // Automatic save uploads once a day (the user's call, 2026-11-29): they spent the database's Disk IO budget.
+  cloudSyncMinutes: 1440,
   maxFriends: 100,
   status: {
     burn: { threshold: 1, percentPerStack: 4, duration: 3 },
@@ -497,6 +498,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   // The Rotom Room (docs/73): off until the admin switches it on; the complete Rotom Pokédex brings a shiny Rotom
   // Lv.44, the room's own level. Migration 0153 inserts the same row.
   rotomRoom: { access: 'off', prizeLevel: 44 },
+  worldRebattle: { access: 'off' },
   ccu: {
     access: 'off',
     cap: 30,

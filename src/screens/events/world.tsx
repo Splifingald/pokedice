@@ -12,6 +12,7 @@ import {
   areaOpensAt,
   conditionStatus,
   currentWorld,
+  eventUnlocked,
   getRegion,
   hasWorldMythical,
   heldWorld,
@@ -20,6 +21,7 @@ import {
   isAreaClosed,
   isAreaUnlocked,
   mythicalHome,
+  rebattleOnHome,
   worldByeDue,
   worldCompletion,
   worldFinishable,
@@ -75,6 +77,8 @@ import { useMotion } from '@/lib/motion'
 import { cx, textOn } from '@/theme/util'
 import { LiveGauge, liveTime } from './live'
 import { bannerUrl } from './shared'
+// Its rebattle's square (docs/64 §4.8); EventWidgets imports from here too, both only at render time.
+import { RebattleCard } from './EventWidgets'
 
 const HOUR = 3_600_000
 const DAY = 24 * HOUR
@@ -963,6 +967,9 @@ export function WorldWidgets() {
       {now != null && <WorldPopupView world={world} now={now} open={info} onLater={() => setInfo(false)} />}
     </>
   )
+  // The world's own Elite Rebattle once its League is won (docs/64 §4.8), while tiers are left: under the way to finish.
+  const rebattle =
+    eventUnlocked('rebattle', save, data) && rebattleOnHome(save, data) ? <RebattleCard /> : null
   // Everything in it done (docs/21 §11): the way to finish it comes first.
   const finish =
     worldFinishable(save, data, now)?.id === world.id ? (
@@ -1000,6 +1007,7 @@ export function WorldWidgets() {
     return (
       <>
         {finish}
+      {rebattle}
         {rows}
         {infoRow}
       </>
@@ -1020,6 +1028,7 @@ export function WorldWidgets() {
   return (
     <>
       {finish}
+      {rebattle}
       <MythicalSquare
         world={world}
         caught={caught}

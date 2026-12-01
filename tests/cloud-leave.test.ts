@@ -2,7 +2,7 @@
 // what it played used to stay there — the upload tried as the page closed never left, and hiding it sent nothing.
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { newSave, type SaveData } from '@/engine'
+import { DEFAULT_CONFIG, newSave, type SaveData } from '@/engine'
 import { cancelPush, KEEPALIVE_MAX_BYTES, PUSH_GAP_MS, pushKey } from '@/save/cloud'
 import { readCloudMark } from '@/save/storage'
 import { useGame } from '@/store/game'
@@ -20,6 +20,8 @@ const { initAuth, uploadOnLeave } = await import('@/store/sync')
 
 const USER = 'ash'
 const T0 = Date.UTC(2026, 9, 23, 15, 0)
+/** Automatic uploads, page closes included: once a day (docs/66 §6). */
+const EVERY = DEFAULT_CONFIG.cloudSyncMinutes * 60_000
 const base = newSave(4, data, T0 - 60_000, newId)
 const iso = (ms: number) => new Date(ms).toISOString()
 
@@ -114,17 +116,21 @@ describe('leaving the page', () => {
     expect(sent).toHaveBeenCalledTimes(1)
   })
 
-  it('at most once per PUSH_GAP_MS: a phone hides the page all the time', async () => {
+  it('at most once per cloudSyncMinutes (once a day): a phone hides the page all the time', async () => {
     playOn()
     uploadOnLeave()
     expect(sent).toHaveBeenCalledTimes(1)
+    // Past the old 2-minute gap, still within the day: nothing goes up.
     await vi.advanceTimersByTimeAsync(PUSH_GAP_MS)
+    uploadOnLeave()
+    expect(sent).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(EVERY - PUSH_GAP_MS)
     uploadOnLeave()
     expect(sent).toHaveBeenCalledTimes(2)
   })
 
   it('a save too big for such a request goes the usual way, which gets through while the page is only hidden', async () => {
-    await vi.advanceTimersByTimeAsync(PUSH_GAP_MS)
+    await vi.advanceTimersByTimeAsync(EVERY)
     const s = useGame.getState().save!
     const box = [...s.box, ...Array.from({ length: 1500 }, (_, i) => ({ ...s.box[0]!, id: `m${i}` }))]
     useGame.setState({ save: { ...s, box, updatedAt: Date.now() } })
