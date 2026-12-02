@@ -375,6 +375,21 @@ The day's raid is no longer picked per player: **one raid a UTC day, the same fo
 - **Raids page:** the lock notice, START, your team and group, the ball odds, the catches waiting, the next six days.
 - `pnpm raid-balance` now plays the calendar's species: mythicals 51 %, legendaries 56 %, pseudo 59 % (10 raids each).
 
+### 2027 without legendaries or mythicals (2026-12-02, the user's call)
+- From 2027-01-01 the day's raid is never a legendary or a mythical, **but Solgaleo on the summer solstice (06-20)
+  and Lunala on the winter one (12-21)**. Data only, no code: the 82 days of 2027 where the live plan had one are set
+  by hand (`calendar.overrides`, tagged as such in Admin → Raids) to a shiny fully evolved Pokémon: the 8 fillers not
+  yet in 2027, then Pokémon of earlier areas (Lv.26+) that 2027 doesn't have at all. Themed dates keep a theme
+  (Togekiss on 02-14, Bellossom on the equinox, Quagsire on World Water Day, Tropius on Earth Day, Corsola on World
+  Oceans Day, Chimecho for Tanabata, Pyroar on 07-14, Mimikyu / Banette / Drifblim for Halloween, Abomasnow on 12-25).
+- Kept as they were: the days already set by hand (Jan 1, 2, 3, 5, 9, 10, 16), the other fixed dates (Pikachu 02-27,
+  Delibird 12-24), the pseudo-legendaries and the fillers.
+- **Only 2027**: the legendaries' fixed dates and weekends come back in 2028 unless the same is done again (or the
+  engine gets an option for it).
+- **Setting it up**: run
+  [`supabase/migrations/0165_raids_2027_no_legends.sql`](https://github.com/Splifingald/pokedice/blob/ccr-d038a7f8-u30n9c/supabase/migrations/0165_raids_2027_no_legends.sql)
+  (never replaces a day already set by hand; safe to run twice).
+
 ### The events admin (2026-10-11, the user's ask)
 - **Admin → Events has sub-tabs**: General (each event's Off / On for admin / On for everyone switch, Home order,
   unlock area, banner, pop-up rules, the teaser; Live events' switch too), Fortune Wheel, Raids, Elite Rebattle, Live
