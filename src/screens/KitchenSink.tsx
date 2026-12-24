@@ -69,7 +69,6 @@ import { GiftBits } from './kitchen/GiftBits'
 import { InviteBits } from './kitchen/InviteBits'
 import { WelcomeBackBits } from './kitchen/WelcomeBackBits'
 import { BroadcastBits } from './kitchen/BroadcastBits'
-import { SupportBits } from './kitchen/SupportBits'
 import { TrickBits } from './kitchen/TrickBits'
 import { GiftCardBits } from './kitchen/GiftCardBits'
 import { WelcomeGiftBits } from './kitchen/WelcomeGiftBits'
@@ -738,7 +737,7 @@ export function KitchenSink() {
       <Section title="Rotom Room and Rotom Pokédex: the switch with its Rotom page, the week's card, the form bar, Home's banner (this week, caught and back Monday, complete), the five tiles, complete, the result card's line, the forms' sprites, INFO (docs/73)">
         <RotomDexBits />
       </Section>
-      <Section title="Player cap: the waiting line (first, far back, sent back for being idle, signed in, asking, Support me off), SUPPORT ME and its rules behind INFO (docs/74)">
+      <Section title="Player cap: the waiting line (first, far back, sent back for being idle, signed in, asking) and its rules behind INFO (docs/74)">
         <PlayerCapBits />
       </Section>
 
@@ -778,9 +777,6 @@ export function KitchenSink() {
         <BroadcastBits />
       </Section>
 
-      <Section title="Support me: the developer's asks (Discord, invite, Ko-fi), with and without a Discord link">
-        <SupportBits />
-      </Section>
 
       <Section title="SettingsOverlay: Settings opened over a fight (what would end it shut, BACK TO THE FIGHT), and with nothing shut (BACK)">
         <PixelButton size="sm" onClick={() => setSettingsOver('fight')}>

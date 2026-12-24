@@ -197,10 +197,8 @@ function PityBox({
 }
 
 /**
- * "Support me": the developer's pop-up (Discord, invite, Ko-fi), behind the SUPPORT ME button. It also opens by itself
- * on Home (engine/donation): from a player's 4th session, 5 minutes into it, with a badge won, once a day. The monthly
- * goal and currency only feed the weekly #support-me post on Discord (docs/23 §11). The old reset went with the
- * 5th-badge rule: once a day needs none.
+ * The Ko-fi page and its monthly goal, for Discord's weekly #support-me post (docs/23 §11). Nothing of it shows in the
+ * game any more: its SUPPORT ME button and pop-up were removed (the user's call, 2026-12-24).
  */
 function DonationBox() {
   const [raw, setRaw] = useConfigRow('donation')
@@ -210,8 +208,8 @@ function DonationBox() {
   const urlOk = isDonationUrl(url)
   return (
     <Box
-      title="Support me (donations)" icon="heart"
-      hint="The SUPPORT ME button (side menu, Settings) and its pop-up: join the Discord, invite friends, and a Ko-fi button to support the developer, saying the game itself can never be paid for. It also opens by itself on Home, between fights: from a player's 4th session (a new one after 30 min away), 5 minutes into it, with at least 1 badge, at most once a day. Save, then Publish, for players to get the change."
+      title="Ko-fi (Discord's weekly post)" icon="heart"
+      hint="The Saturday #support-me post on Discord: the month's goal and what Ko-fi has brought. Players see nothing of it in the game."
     >
       <div className="grid gap-3 sm:grid-cols-3">
         <label className="flex items-center gap-2 text-lg">
@@ -220,7 +218,7 @@ function DonationBox() {
         <Field
           label="Ko-fi link"
           className="sm:col-span-2"
-          hint={url && !urlOk ? 'Must start with https:// — the pop-up stays hidden until it does' : 'e.g. https://ko-fi.com/yourname · empty = the pop-up stays hidden'}
+          hint={url && !urlOk ? 'Must start with https:// — nothing is posted until it does' : 'e.g. https://ko-fi.com/yourname · empty = nothing is posted'}
         >
           <input
             className={inputCls}
@@ -254,7 +252,7 @@ function DonationBox() {
           <NumInput min={0} value={cfg.raisedBefore} onChange={(v) => set({ raisedBefore: Math.max(0, v ?? 0) })} />
         </Field>
       </div>
-      {cfg.enabled && !urlOk && <p className="text-lg text-danger">Enabled, but hidden from players until the Ko-fi link is set.</p>}
+      {cfg.enabled && !urlOk && <p className="text-lg text-danger">Enabled, but nothing is posted until the Ko-fi link is set.</p>}
     </Box>
   )
 }

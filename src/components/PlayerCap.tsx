@@ -1,11 +1,11 @@
 // The player cap's waiting line (docs/74): when the game is full, the player waits here, their place in line said and
 // kept up to date, and gets in by themselves when their turn comes. At start it is the whole page (nothing of the game
 // has loaded); sent back for being idle, it covers the game as a pop-up that can't be closed, the fight left as it was.
-// Its rules are behind INFO at its foot (docs/15 §20), under SUPPORT ME (a full server is the moment to ask for help).
+// Its rules are behind INFO at its foot (docs/15 §20).
 // The server decides everything (migration 0157): this shows it.
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
-import { donationEnabled, playerCapOf } from '@/engine'
+import { playerCapOf } from '@/engine'
 import { useT } from '@/i18n/react'
 import { getSupabase } from '@/lib/supabase'
 import { useMotion } from '@/lib/motion'
@@ -18,7 +18,6 @@ import { Modal } from './Modal'
 import { PageLoading } from './PageLoading'
 import { PixelButton } from './PixelButton'
 import { InfoButton, RulesModal, type RuleRow } from './RulesModal'
-import { SupportModal } from './SupportModal'
 
 /** The cap's rules, with the numbers the server answered (else the game's settings). */
 function usePlayerCapRules(): RuleRow[] {
@@ -72,15 +71,13 @@ export interface QueueViewProps {
   signedIn: boolean
   onSignIn: () => void
   onInfo: () => void
-  /** Opens Support me; none (the admin has it off, or no Ko-fi link) leaves SUPPORT ME out. */
-  onSupport?: () => void
   /** The page's own heading (at start); in the pop-up the pop-up's title is the heading. */
   heading?: boolean
   /** As calm draws it, whatever the setting (the kitchen sink). */
   still?: boolean
 }
 
-/** The line itself: why, the place in it, what to do, then SUPPORT ME and INFO at its foot. */
+/** The line itself: why, the place in it, what to do, then INFO at its foot. */
 export function QueueView({
   position,
   idle,
@@ -88,7 +85,6 @@ export function QueueView({
   signedIn,
   onSignIn,
   onInfo,
-  onSupport,
   heading,
   still,
 }: QueueViewProps) {
@@ -127,12 +123,6 @@ export function QueueView({
           </PixelButton>
         </div>
       )}
-      {onSupport && (
-        <PixelButton size="sm" className="mt-1" onClick={onSupport}>
-          <PixelIcon name="heart" size={16} />
-          {t('ui.support.button')}
-        </PixelButton>
-      )}
       <InfoButton name={t('ui.ccu.title')} onClick={onInfo} className="mt-1" />
     </div>
   )
@@ -160,9 +150,6 @@ function ConnectedQueue({ heading }: { heading?: boolean }) {
   const view = useCcu()
   const signedIn = useSignedIn()
   const [info, setInfo] = useState(false)
-  // The build's own content (nothing else has loaded yet) carries the admin's Support me switch and Ko-fi link.
-  const canDonate = useGame((s) => donationEnabled(s.data))
-  const [donating, setDonating] = useState(false)
   return (
     <>
       <QueueView
@@ -171,10 +158,8 @@ function ConnectedQueue({ heading }: { heading?: boolean }) {
         signedIn={signedIn}
         onSignIn={() => void signIn('google')}
         onInfo={() => setInfo(true)}
-        onSupport={canDonate ? () => setDonating(true) : undefined}
       />
       <PlayerCapRulesModal open={info} onClose={() => setInfo(false)} />
-      <SupportModal open={donating} onClose={() => setDonating(false)} />
     </>
   )
 }

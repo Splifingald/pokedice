@@ -239,10 +239,7 @@ export function Header() {
   )
 }
 
-/**
- * Desktop: the five places down the left, SYNC ONLINE at the foot. SUPPORT ME is the trainer menu's (docs/43 §3: a rare
- * action, out of the way).
- */
+/** Desktop: the five places down the left, SYNC ONLINE at the foot. */
 export function SideNav() {
   const { t } = useT()
   // Extreme mode's band (22 px) sits under the top bar.

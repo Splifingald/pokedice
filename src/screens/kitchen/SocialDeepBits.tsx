@@ -186,7 +186,6 @@ export function SocialDeepBits() {
         </div>
         <div className="grid w-[360px] max-w-full auto-cols-fr grid-flow-col gap-1.5 bg-panel p-3 shadow-ring">
           <FootTile icon="discord" label="Join the Discord" />
-          <FootTile icon="heart" label="SUPPORT ME" />
           <FootTile icon="pencil" label="Contact the developer" />
         </div>
       </div>

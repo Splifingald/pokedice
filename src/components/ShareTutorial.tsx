@@ -44,7 +44,7 @@ export function useShareSeen(): boolean {
 /**
  * INVITE's share: the friend invite link signed in, the game's own link signed out (no friend ID then). True once
  * shared or copied. The friend ID is fetched while `open`, not on the tap: a share sheet must open straight from the
- * tap that asked for it. Prof. Oak's invite and the Support me pop-up use it.
+ * tap that asked for it. Prof. Oak's invite uses it.
  */
 export function useInviteShare(open: boolean): () => Promise<boolean> {
   const { t } = useT()
