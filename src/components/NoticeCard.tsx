@@ -1,5 +1,5 @@
 // A notice in the page (docs/43 §7): what used to open as a one-time pop-up but asks nothing of the player — Prof.
-// Oak's leaderboard tip, his invite, Support me, a new region on offer. A card on Home, above its sections: a picture,
+// Oak's leaderboard tip, his invite, a new region on offer. A card on Home, above its sections: a picture,
 // a title, a line and one quiet action, and ✕ to put it away for good. Never red: Home's one red action is CONTINUE.
 import { useId, type ReactNode } from 'react'
 import { useT } from '@/i18n/react'

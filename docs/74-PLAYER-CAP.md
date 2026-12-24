@@ -20,8 +20,6 @@ skip the line.
     all ten languages), then "**You are #N in line**" (a live region), kept up to date every 15 s;
   - "You'll get in by yourself when it's your turn: keep this tab open.";
   - signed out: "On the whitelist? Sign in to get in now." with CONNECT (Google);
-  - **SUPPORT ME** (white, a heart) near its foot, opening the Support me pop-up (docs/15 §17), when the admin has
-    Support me on with a Ko-fi link (the build's content says so: nothing else has loaded yet); then
   - **INFO** at its foot: the rules (§20), three rows with the live numbers: room for N players at once (first come,
     first served), keep this tab open (a closed tab gives its spot away after a minute), no input for N minutes (Idle
     mode counts too; if players are waiting, the spot goes to them). Also in How to play → Game features while the

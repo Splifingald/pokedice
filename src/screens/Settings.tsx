@@ -1,6 +1,5 @@
 import { useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { SupportModal } from '@/components/SupportModal'
 import { Modal } from '@/components/Modal'
 import { Panel } from '@/components/Panel'
 import { FeelSettings } from '@/components/FeelSettings'
@@ -8,7 +7,7 @@ import { PushSettingsPanel } from '@/components/PushSettings'
 import { PixelButton } from '@/components/PixelButton'
 import { Seg } from '@/components/Segmented'
 import { Toggle } from '@/components/Toggle'
-import { donationEnabled, extremeOpen, isExtreme } from '@/engine'
+import { extremeOpen, isExtreme } from '@/engine'
 import { LANG_LABELS, LANGS, type Lang } from '@/i18n'
 import { useT } from '@/i18n/react'
 import { isSupabaseConfigured } from '@/lib/supabase'
@@ -22,7 +21,6 @@ import { PlayStylePanel } from '@/components/IdleMode'
 import { AccountButton, ConnectedAccounts, DisconnectButton } from '@/components/AccountButton'
 import { soundOn } from '@/save/storage'
 import { cx } from '@/theme/util'
-import { PixelIcon } from '@/components/icons'
 
 export function SettingsScreen() {
   return <SettingsContent />
@@ -81,17 +79,6 @@ function SettingsContent({ over = false, shut }: { over?: boolean; shut?: string
   const data = useGame((s) => s.data)
   const source = useGame((s) => s.contentSource)
   const typeHints = useTypeHints()
-  // Only when the admin has it switched on, with a Ko-fi link.
-  const canDonate = donationEnabled(data)
-  const [donating, setDonating] = useState(false)
-  // SUPPORT ME is the trainer menu's (its foot, docs/43 §3): here only a quiet row in the last panel, white — red stays
-  // for the game's own actions (docs/38 U5d).
-  const support = canDonate && (
-    <PixelButton size="sm" onClick={() => setDonating(true)}>
-      <PixelIcon name="heart" size={16} />
-      {t('ui.support.button')}
-    </PixelButton>
-  )
 
   const copySave = async () => {
     if (!save) return
@@ -218,7 +205,7 @@ function SettingsContent({ over = false, shut }: { over?: boolean; shut?: string
       <ExtremePanel />
 
       {/* The game's data and your save file, one panel (they were two): the version and its check, then the save's
-          copy behind its disclosure; the legal line and the quiet SUPPORT ME close it. */}
+          copy behind its disclosure; the legal line closes it. */}
       <Panel title={t('ui.settings.content')}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="m-0 text-lg">
@@ -246,7 +233,6 @@ function SettingsContent({ over = false, shut }: { over?: boolean; shut?: string
         <p className="copy mb-0 mt-2 text-muted">
           {t('ui.settings.legal')} <SetupLink shut={why}>{t('ui.title.deployGuide')}</SetupLink>
         </p>
-        {support && <div className="mt-2">{support}</div>}
       </Panel>
 
       {/* One Disconnect (Cloud backup's, beside who is signed in) and, at the very bottom, one Delete that asks what. */}
@@ -254,7 +240,6 @@ function SettingsContent({ over = false, shut }: { over?: boolean; shut?: string
       </div>
       </div>
 
-      <SupportModal open={donating} onClose={() => setDonating(false)} />
     </div>
   )
 }

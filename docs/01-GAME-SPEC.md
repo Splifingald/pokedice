@@ -151,7 +151,7 @@ areas.
 
 ## 3. Dice
 
-Every Pokémon owns at least one die, gained by level and evolution (§4.2). There is no cap: every `ADD_DIE` milestone lands (Lugia's Lv.75 die is its sixth). Two categories:
+Every Pokémon owns at least one die, gained by level and evolution (§4.2). There is no cap: every `ADD_DIE` milestone lands (Lugia's Lv.75 die is its sixth, as is every region's fully evolved starters': run [`0165_starters_sixth_die.sql`](https://github.com/Splifingald/pokedice/blob/claude/nifty-allen-m5mogb/supabase/migrations/0165_starters_sixth_die.sql) once; `supabase/seed.sql` carries the same rows). Two categories:
 
 - **Base die** — the plain filler die, faces `1,2,3,4,5,6`. It has **no upgrade track and can never be upgraded**, and it never sets the attack type (but takes its multiplier, v1.8). Off-white with grey pips.
 - **Typed dice** — one per type, 18 of them (Normal included). Each has its own 10-level upgrade track and its own colour.

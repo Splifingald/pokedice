@@ -6,13 +6,10 @@ import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 import {
-  badgeCase,
   createInstance,
-  DEFAULT_CONFIG,
   emptyProgress,
   linearAreas,
   newRegionBlock,
-  progressOf,
   regionAreas,
   regionOf,
   startRegion,
@@ -45,22 +42,6 @@ async function seriousAxe(page: Page) {
   return violations
     .filter((v) => v.impact === 'serious' || v.impact === 'critical')
     .map((v) => `${v.id}: ${v.nodes[0]?.target}`)
-}
-
-/** The first `n` badges of the region being played won. */
-function withBadges(save: SaveData, n: number): SaveData {
-  let out = save
-  for (const b of badgeCase(save, data).slice(0, n)) {
-    const p = progressOf(out, b.areaId)
-    out = {
-      ...out,
-      areaProgress: {
-        ...out.areaProgress,
-        [b.areaId]: { ...p, gymsDefeated: [...p.gymsDefeated, b.trainerId] },
-      },
-    }
-  }
-  return out
 }
 
 /** Home's area button: its name starts with the area's. */
@@ -388,36 +369,4 @@ test('a region put off waits on Home as its picture: GO opens the lab, NOT NOW p
   await page.reload()
   await expect(page.getByRole('button', { name: 'CONTINUE', exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Johto is available' })).toHaveCount(0)
-})
-
-test('Support me opens by itself on Home, 5 minutes into a session past the third, once a day', async ({ page }) => {
-  const donation = { ...DEFAULT_CONFIG.donation, enabled: true, kofiUrl: 'https://ko-fi.com/example' }
-  await boot(page, withBadges(makeSave(4), 1), { donation })
-  // The 4th session on this device, started 6 minutes ago (once: a reload keeps what the game wrote).
-  await page.addInitScript(() => {
-    const now = Date.now()
-    const session = { count: 4, startedAt: now - 6 * 60_000, lastSeen: now, shownDay: null }
-    if (!localStorage.getItem('pokedice.supportSession')) {
-      localStorage.setItem('pokedice.supportSession', JSON.stringify(session))
-    }
-  })
-  // Not on another page.
-  await page.goto('/settings')
-  await expect(page.getByRole('heading', { name: 'Settings' }).first()).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Support me' })).toHaveCount(0)
-  await page.goto('/home')
-  const asks = page.getByRole('dialog', { name: 'Support me' })
-  await expect(asks).toBeVisible()
-  // No card on Home any more.
-  await expect(page.getByRole('region', { name: 'Support me' })).toHaveCount(0)
-  await asks.getByRole('button', { name: 'OK' }).click()
-  await expect(asks).toHaveCount(0)
-  await expect
-    .poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('pokedice.supportSession')!).shownDay))
-    .toMatch(/^\d{4}-\d{2}-\d{2}$/)
-  // Not again today.
-  await page.reload()
-  await expect(page.getByRole('button', { name: 'CONTINUE', exact: true })).toBeVisible()
-  await page.waitForTimeout(1500)
-  await expect(asks).toHaveCount(0)
 })

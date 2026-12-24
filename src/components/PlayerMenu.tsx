@@ -1,6 +1,6 @@
 import { lazy, Suspense, useId, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { badgeCase, discordUrl, donationEnabled, extremeOn, extremeOpen, isExtreme } from '@/engine'
+import { badgeCase, discordUrl, extremeOn, extremeOpen, isExtreme } from '@/engine'
 import { otherSave } from '@/store/extreme'
 import { useNewLooks } from '@/store/looks'
 import { useT } from '@/i18n/react'
@@ -10,7 +10,6 @@ import { useIsAdmin, useLockReason } from '@/store/hooks'
 import { cx } from '@/theme/util'
 import { CloudSyncButton } from './CloudSyncButton'
 import { PlayersOnline } from './PlayersOnline'
-import { SupportModal } from './SupportModal'
 import { ExtremeMark, SwitchSaveModal } from './Extreme'
 import { ContactModal, InboxModal, useInboxUnseen } from './ContactModal'
 import { ConnectMarks, useConnect } from './AccountButton'
@@ -101,7 +100,7 @@ function MenuRowView({ icon, mark, label, desc, hint, dot, href, onClick, shut }
 }
 
 /**
- * One tile of the menu's foot (Discord, Support me, Contact): its icon over its name, three to a row — rare actions,
+ * One tile of the menu's foot (Discord, Contact): its icon over its name, side by side — rare actions,
  * kept small and out of the way (docs/43 §3), where they were three full rows.
  */
 export function FootTile({ icon, label, href, onClick }: { icon: IconName; label: string; href?: string; onClick?: () => void }) {
@@ -153,8 +152,6 @@ export function PlayerMenu() {
   // What's new with friends and trades shows on the Social tab now (docs/43 §3); the avatar's dot is about you: the
   // developer's messages and gifts.
   const news = inboxNew
-  const canDonate = useGame((s) => donationEnabled(s.data))
-  const [donating, setDonating] = useState(false)
   // Trainer looks unlocked since the menu was last opened (docs/31): their own red dot, under the gold one.
   const looksNew = useNewLooks()
 
@@ -220,17 +217,6 @@ export function PlayerMenu() {
             )}
             <div className="grid auto-cols-fr grid-flow-col gap-1.5">
               {discord && <FootTile icon="discord" label={t('ui.nav.discord')} href={discord} onClick={() => setOpen(false)} />}
-              {/* SUPPORT ME left the side rail for here (docs/43 §3): a rare action, at the foot of the menu. */}
-              {canDonate && (
-                <FootTile
-                  icon="heart"
-                  label={t('ui.support.button')}
-                  onClick={() => {
-                    setOpen(false)
-                    setDonating(true)
-                  }}
-                />
-              )}
               {/* Messages go to Supabase, so a deployment without it has no one to send them to. */}
               {isSupabaseConfigured && (
                 <FootTile
@@ -335,7 +321,6 @@ export function PlayerMenu() {
       </SidePanel>
 
       <ContactModal open={contact} onClose={() => setContact(false)} />
-      <SupportModal open={donating} onClose={() => setDonating(false)} />
       <InboxModal open={inbox} onClose={() => setInbox(false)} />
       <SettingsOverlay open={settingsOver} onClose={() => setSettingsOver(false)} />
       <SwitchSaveModal to={extreme ? 'main' : 'extreme'} open={switching} onClose={() => setSwitching(false)} />

@@ -16,7 +16,6 @@
 import { rushToSettle } from './typeRush'
 import { calendarRulesDue } from './calendar'
 import { dayCareTutorialDue, leaderboardTutorialDue } from './daycare'
-import { supportPopupDue, type SupportSession } from './donation'
 import { dayNightRulesDue } from './dayNight'
 import { eventUnlockDue } from './events'
 import { extremeRulesDue, isExtreme } from './extreme'
@@ -75,11 +74,6 @@ export interface PopupContext {
   inviteReward?: boolean
   /** Push notifications' question was asked by a page, and waits for its turn. */
   pushAsking?: boolean
-  /**
-   * Support me's clock (engine/donation): the player's sessions on this device, the device's time and local day. Absent,
-   * it never opens by itself.
-   */
-  support?: { session: SupportSession | null; now: number; today: string }
   /** The pop-up on screen now: it keeps its turn while it is still due, rather than give way to one that just came. */
   showing?: OneTimePopup | null
 }
@@ -154,14 +148,6 @@ const QUEUE = {
   },
   /** Push notifications' question, once a page has asked it. */
   push: { due: (_s, _d, c) => !!c.pushAsking },
-  /**
-   * Support me (engine/donation), on Home only: past the third session, 5 minutes into this one, a badge won, once a
-   * day. Last: it asks for nothing the game needs.
-   */
-  donation: {
-    due: (s, d, c) => !!c.support && supportPopupDue(s, d, c.support.session, c.support.now, c.support.today),
-    away: (p) => p !== '/home',
-  },
 } satisfies Record<string, Entry>
 
 /**
@@ -250,8 +236,6 @@ const NOTICES = {
   /** Prof. Oak's invite, at a region's 2nd badge (INVITE shares the link). */
   share: (s: SaveData, d: GameData, c: NoticeContext) =>
     !c.shareSeen && badgeCase(s, d).filter((b) => b.earned).length >= SHARE_PROMPT_BADGES,
-  // Support me left the notices for the queue again (the user's call, 2026-11-06): its own pop-up, on Home, 5 minutes
-  // into a session.
 } satisfies Record<string, (s: SaveData, d: GameData, c: NoticeContext) => boolean>
 
 export type HomeNotice = keyof typeof NOTICES

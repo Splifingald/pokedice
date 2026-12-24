@@ -216,10 +216,10 @@ What the setup matches and never touches:
 Every Saturday at noon UTC (GitHub can start it a few minutes late), `#💗support-me` gets one short post: **the
 month's goal**, **what Ko-fi has brought this month** (with a gauge and the number of supporters), **how many months
 ahead are covered**, **what next month already holds** from monthly members, and the Ko-fi link. Nothing is posted
-while Support me is off in Admin → Config.
+while **Ko-fi (Discord's weekly post)** is off in Admin → Config.
 
 - **Months ahead.** What goes past a month's goal covers the next months, counted from **Goal counts from** (Admin →
-  Config → Support me; October 2026 to start). €130 in October against €50: October ✅, November covered, €30 toward
+  Config → Ko-fi; October 2026 to start). €130 in October against €50: October ✅, November covered, €30 toward
   December. The post says what carried over from last month. A month that falls short stays short: later money
   covers the months to come, not the ones gone by.
 - **Before tracking.** Ko-fi only reports payments made after its webhook was set up (step 4 below), and a goal bar
@@ -228,7 +228,7 @@ while Support me is off in Admin → Config.
 - **Next month** counts each Ko-fi membership paid within the last 35 days, since it renews; Ko-fi doesn't say when
   one is cancelled, so a missed renewal drops out after 35 days. One-off donations count in the month they were made.
 
-The game's SUPPORT ME pop-up opens the same Ko-fi page (Admin → Config → Support me → **Ko-fi link**).
+The game itself shows no Ko-fi link: its SUPPORT ME button and pop-up were removed (2026-12-24).
 
 ### Setting it up
 
@@ -239,7 +239,7 @@ The game's SUPPORT ME pop-up opens the same Ko-fi page (Admin → Config → Sup
    Then run
    [`supabase/migrations/0093_kofi_months.sql`](https://github.com/Splifingald/pokedice/blob/ccr-67727589-00ypqx/supabase/migrations/0093_kofi_months.sql)
    (inlined in `supabase/seed.sql` too): each month's total, for the months ahead.
-2. **Admin → Config → Support me**: check the Ko-fi link, set the **Monthly goal** and the **Currency** of your Ko-fi
+2. **Admin → Config → Ko-fi**: check the Ko-fi link, set the **Monthly goal** and the **Currency** of your Ko-fi
    page (EUR by default), **Goal counts from** (the first month) and **Raised before tracking** (what Ko-fi brought
    before step 4). Save, then Publish.
 3. **Netlify** → Site configuration → Environment variables: add `KOFI_VERIFICATION_TOKEN` (Ko-fi → Settings → API →

@@ -31,6 +31,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "ground"
    }
   ],
   "notes": "BST 525"
@@ -3961,6 +3966,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "fighting"
    }
   ],
   "notes": "BST 530"
@@ -4069,6 +4079,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "psychic"
    }
   ],
   "notes": "BST 534"
@@ -4300,6 +4315,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "dark"
    }
   ],
   "notes": "BST 530"
@@ -5587,6 +5607,11 @@
     "effect": "REPLACE_DIE",
     "dieType": "fire",
     "fromDieType": "base"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "fire"
    }
   ],
   "notes": "BST 534"
@@ -7022,6 +7047,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "ghost"
    }
   ],
   "notes": "BST 530"
@@ -7130,6 +7160,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "dark"
    }
   ],
   "notes": "BST 530"
@@ -7238,6 +7273,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "fairy"
    }
   ],
   "notes": "BST 530"
@@ -10649,6 +10689,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "grass"
    }
   ],
   "notes": "BST 530"
@@ -10757,6 +10802,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "fire"
    }
   ],
   "notes": "BST 530"
@@ -10865,6 +10915,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "water"
    }
   ],
   "notes": "BST 530"
@@ -16092,7 +16147,7 @@
     "fromDieType": "base"
    },
    {
-    "level": 80,
+    "level": 75,
     "effect": "ADD_DIE",
     "dieType": "grass"
    }
@@ -16217,7 +16272,7 @@
     "fromDieType": "base"
    },
    {
-    "level": 80,
+    "level": 75,
     "effect": "ADD_DIE",
     "dieType": "fire"
    }
@@ -16336,7 +16391,7 @@
     "fromDieType": "base"
    },
    {
-    "level": 80,
+    "level": 75,
     "effect": "ADD_DIE",
     "dieType": "water"
    }
@@ -17893,6 +17948,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "dark"
    }
   ],
   "notes": "BST 530"
@@ -18170,6 +18230,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "ghost"
    }
   ],
   "notes": "BST 530"
@@ -18278,6 +18343,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "fighting"
    }
   ],
   "notes": "BST 530"
@@ -22333,6 +22403,11 @@
     "effect": "REPLACE_DIE",
     "dieType": "grass",
     "fromDieType": "base"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "grass"
    }
   ],
   "notes": "BST 525"
@@ -22850,6 +22925,11 @@
     "effect": "REPLACE_DIE",
     "dieType": "water",
     "fromDieType": "base"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "water"
    }
   ],
   "notes": "BST 530"
@@ -28122,6 +28202,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "grass"
    }
   ],
   "notes": "BST 528"
@@ -28230,6 +28315,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "fighting"
    }
   ],
   "notes": "BST 528"
@@ -28344,6 +28434,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "water"
    }
   ],
   "notes": "BST 528"
@@ -29753,6 +29848,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "fighting"
    }
   ],
   "notes": "BST 534"
@@ -29861,6 +29961,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "water"
    }
   ],
   "notes": "BST 530"
@@ -47479,7 +47584,7 @@
     "fromDieType": "base"
    },
    {
-    "level": 80,
+    "level": 75,
     "effect": "ADD_DIE",
     "dieType": "fire"
    }
@@ -47648,6 +47753,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "dark"
    }
   ],
   "notes": "samurott-hisui · BST 528",
@@ -48026,6 +48136,11 @@
     "level": 50,
     "amount": 1,
     "effect": "ADD_REROLL"
+   },
+   {
+    "level": 75,
+    "effect": "ADD_DIE",
+    "dieType": "fighting"
    }
   ],
   "notes": "decidueye-hisui · BST 530",
